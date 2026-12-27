@@ -34,6 +34,22 @@ button:hover,button.on{border-color:#ffd23f}
 table{width:100%;border-collapse:collapse}
 td,th{text-align:left;padding:8px;border-bottom:1px solid #443c80}
 .dart{position:fixed;pointer-events:none;font-size:1.5rem}
+/* Weihnachten */
+body{background:radial-gradient(ellipse at top,#1c5c41,#07261c 70%) fixed #07261c}
+body::before{content:"";display:block;height:10px;background:repeating-linear-gradient(45deg,#c92a35 0 14px,#fff 14px 28px)}
+h1{color:#ffd76a;font-family:Georgia,serif}
+h1::after{content:"🎄"}
+button,input{background:#14513a;border-color:#2f7d5c}
+.card{background:#0f3d2c;border:1px solid #2f7d5c;border-top:4px solid #c92a35}
+.player.on{background:#7d1f2a;border-color:#ffd76a}
+.bar{background:#07261c}.bar i{background:#ffd76a}
+.tab.on{background:#c92a35;color:#fff;border-color:#ffd76a}
+.muted,small{color:#bfdccd}
+td,th{border-color:#2f7d5c}
+.snow{position:fixed;top:-30px;pointer-events:none;color:#fff;opacity:.6;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(40px,110vh) rotate(360deg)}}
+.board{position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#e5383b 0 10%,#12884f 11% 18%,transparent 19%),radial-gradient(circle,transparent 0 58%,#e5383b 59% 68%,transparent 69%),repeating-conic-gradient(from -9deg,#111 0 18deg,#f1e6c8 0 36deg)}
+@media(prefers-reduced-motion:reduce){.snow{display:none}}
 </style>
 </head>
 <body>
@@ -134,37 +150,54 @@ function card(m) {
 }
 
 function ranking() {
-  const people = {};
-  for (const m of matches()) {
+  const people = {}, list = matches();
+  for (const m of list) {
     const all = votes(m.id);
     for (const v of all) {
-      const p = people[String(v.name).toLowerCase()] ||= {name:v.name, points:0, hits:0, tips:0};
-      p.tips++;
-      if (v.pick !== m.winner) continue;
-      p.hits++;
-      p.points += all.filter(x => x.pick === v.pick).length * 2 < all.length ? 2 : 1;
+      const p = people[String(v.name).toLowerCase()] ||= {name:v.name, points:0, hits:0, miss:0, open:0};
+      if (!m.winner) p.open++;
+      else if (v.pick !== m.winner) p.miss++;
+      else { p.hits++; p.points += all.filter(x => x.pick === v.pick).length * 2 < all.length ? 2 : 1; }
     }
   }
   const rows = Object.values(people).sort((a,b) => b.points - a.points || b.hits - a.hits);
-  return `<div class="card"><small>1 Punkt pro Treffer, 2 für mutige Außenseitertipps. Der Letzte holt die nächste Runde.</small>
-    <table><tr><th>Platz</th><th>Name</th><th>Punkte</th><th>Treffer</th><th>Tipps</th></tr>
-    ${rows.map((r,i) => `<tr><td>${r.points && ["🥇","🥈","🥉"][i] || i+1}</td><td>${esc(r.name)}</td><td><b>${r.points}</b></td><td>${r.hits}</td><td>${r.tips}</td></tr>`).join("")}
-    </table></div>`;
+  if (!rows.length) return `<div class="card">Noch keine Tipps. Der Weihnachtsmann wartet.</div>`;
+  const best = rows[0].points, done = list.filter(m => m.winner).length;
+  return `<p class="muted">${done} von ${list.length} Spielen entschieden. 1 Punkt pro Treffer, 2 für mutige Außenseitertipps.</p>` +
+    rows.map(r => {
+      const rank = rows.findIndex(x => x.points === r.points) + 1;
+      const quote = r.hits + r.miss ? Math.round(r.hits / (r.hits + r.miss) * 100) + "%" : "–";
+      const gap = !best ? "Noch ist alles offen" : r.points === best ? "Führt das Feld an 🎅" : `${best - r.points} Punkt(e) hinter der Spitze`;
+      return `<div class="card"><b>${rank}. ${esc(r.name)}</b> <small>${gap}</small>
+        <div class="bar"><i style="width:${best ? r.points / best * 100 : 0}%"></i></div>
+        <table><tr><th>Punkte</th><th>Tipps</th><th>Richtig</th><th>Falsch</th><th>Offen</th><th>Quote</th></tr>
+        <tr><td><b>${r.points}</b></td><td>${r.hits + r.miss + r.open}</td><td>${r.hits}</td><td>${r.miss}</td><td>${r.open}</td><td>${quote}</td></tr></table></div>`;
+    }).join("");
 }
 
 function render() {
   $("roomBtn").textContent = "Raum: " + room;
   $("colors").innerHTML = COLORS.map(c => `<button class="dot ${c===myColor?"on":""}" style="background:${c}" data-color="${c}" aria-label="Farbe wählen"></button>`).join(" ");
-  $("tabs").innerHTML = [["spiele","Spiele"],["rang","Rangliste"]]
+  $("tabs").innerHTML = [["spiele","Spiele"],["rang","Tabellenstand"]]
     .map(([id,l]) => `<button class="tab ${tab===id?"on":""}" data-tab="${id}">${l}</button>`).join("");
   $("view").innerHTML = tab === "rang" ? ranking() : matches().map(card).join("") || `<div class="card">Noch keine Spiele.</div>`;
 }
 
 function party(x, y) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const board = document.createElement("div"), dart = document.createElement("span");
+  board.className = "board";
+  dart.className = "dart";
+  dart.textContent = "➤";
+  board.style.cssText = `left:${x}px;top:${y}px`;
+  dart.style.cssText = `left:${x-22}px;top:${y-18}px;color:#ffd76a;font-size:2rem`;
+  document.body.append(board, dart);
+  dart.animate([{transform:"translate(-240px,160px) rotate(-30deg) scale(2)"},{transform:"rotate(-30deg)"}], {duration:350, easing:"ease-in"});
+  setTimeout(() => { board.remove(); dart.remove(); }, 900);
   for (let i = 0; i < 14; i++) {
     const d = document.createElement("span");
     d.className = "dart";
-    d.textContent = i % 3 ? "🎯" : "🎉";
+    d.textContent = ["🎁","⭐","❄️","🎯","🎅"][i % 5];
     d.style.cssText = `left:${x}px;top:${y}px`;
     document.body.append(d);
     d.animate([{opacity:1},{opacity:0, transform:`translate(${Math.random()*300-150}px,${Math.random()*260-180}px) rotate(${Math.random()*360}deg)`}],
@@ -226,6 +259,14 @@ $("shareBtn").onclick = async () => {
     if (e.name !== "AbortError") prompt("Link kopieren:", url);
   }
 };
+
+for (let i = 0; i < 25; i++) {
+  const f = document.createElement("span");
+  f.className = "snow";
+  f.textContent = "❄";
+  f.style.cssText = `left:${Math.random()*96}vw;font-size:${8+Math.random()*16}px;animation-duration:${8+Math.random()*10}s;animation-delay:-${Math.random()*18}s`;
+  document.body.append(f);
+}
 
 render();
 sync();
