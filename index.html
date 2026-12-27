@@ -6,13 +6,16 @@
   <title>Darts-WM Favoriten</title>
   <style>
     :root {
-      --bg: #f6f7f9;
-      --card: #ffffff;
-      --text: #14171a;
-      --muted: #5c6670;
-      --line: #e2e6ec;
+      --bg: #f5f7f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #111827;
+      --muted: #64748b;
+      --border: #e2e8f0;
       --accent: #0f766e;
-      --accent-soft: #e6f4f1;
+      --accent-bg: #ecfdf5;
+      --accent-border: #99f6e4;
+      --danger: #b91c1c;
     }
     * { box-sizing: border-box; }
     body {
@@ -22,241 +25,704 @@
       color: var(--text);
       line-height: 1.45;
     }
-    .wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 64px; }
+    .container { max-width: 960px; margin: 0 auto; padding: 20px 16px 72px; }
     header {
       display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
-    h1 { font-size: 1.35rem; margin: 0; }
-    .sub { color: var(--muted); font-size: 0.9rem; }
-    .bar {
-      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-      padding: 12px; margin-bottom: 16px;
+    .title-wrap h1 { font-size: 1.4rem; margin: 0; letter-spacing: -0.01em; }
+    .title-wrap p { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button, input, select {
+      font: inherit;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      background: var(--surface);
+      color: var(--text);
     }
-    input, button {
-      font: inherit; border-radius: 8px; border: 1px solid var(--line); padding: 8px 12px;
-    }
-    input { background: #fff; color: var(--text); min-width: 150px; }
-    button { background: var(--card); color: var(--text); cursor: pointer; font-weight: 500; }
+    button { cursor: pointer; font-weight: 500; transition: background 0.15s, border-color 0.15s; }
+    button:hover { background: var(--surface-2); }
     button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-    button:hover { filter: brightness(0.97); }
-    .status { font-size: 0.85rem; color: var(--muted); margin-left: auto; }
-    .match {
-      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-      padding: 14px; margin-bottom: 12px;
+    button.primary:hover { filter: brightness(0.95); background: var(--accent); }
+    button.small { padding: 5px 9px; font-size: 0.82rem; border-radius: 8px; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
     }
-    .match-top {
-      display: flex; justify-content: space-between; gap: 8px;
-      font-size: 0.85rem; color: var(--muted); margin-bottom: 10px;
+    .user-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
     }
-    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 600px) { .choices { grid-template-columns: 1fr; } }
-    .pick {
-      text-align: left; padding: 10px 12px; border-radius: 10px;
-      border: 1px solid var(--line); background: #fafbfc;
+    .user-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .colors { display: flex; gap: 6px; align-items: center; }
+    .swatch {
+      width: 22px; height: 22px; border-radius: 999px; border: 2px solid transparent;
+      padding: 0; cursor: pointer;
     }
-    .pick.active { border-color: var(--accent); background: var(--accent-soft); }
-    .pick-name { font-weight: 600; display: block; margin-bottom: 6px; }
-    .voters { display: flex; flex-wrap: wrap; gap: 5px; min-height: 22px; }
-    .tag {
+    .swatch.active { border-color: #111827; transform: scale(1.1); }
+    .sync-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.83rem; color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+    .dot.err { background: #ef4444; }
+    .dot.busy { background: #f59e0b; }
+
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; align-items: center;
+    }
+    .tab {
+      border-radius: 999px; padding: 6px 13px; font-size: 0.86rem;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    }
+    .tab.active {
+      background: var(--text); color: #fff; border-color: var(--text);
+    }
+    .spacer { flex: 1; }
+
+    .match-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .match-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 8px; margin-bottom: 10px; font-size: 0.84rem; color: var(--muted);
+    }
+    .match-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; color: var(--text);
+    }
+    .pill.done { background: #fef3c7; border-color: #fde68a; color: #92400e; }
+
+    .players-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    @media (max-width: 640px) { .players-grid { grid-template-columns: 1fr; } }
+
+    .player-btn {
+      display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+      text-align: left; padding: 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface-2);
+    }
+    .player-btn:hover { border-color: #cbd5e1; background: #f1f5f9; }
+    .player-btn.selected {
+      background: var(--accent-bg);
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .player-btn.winner {
+      border-color: #16a34a;
+    }
+    .player-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .player-name { font-weight: 600; font-size: 1rem; }
+    .pct { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+    .bar-track {
+      height: 5px; background: #e2e8f0; border-radius: 999px; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; background: var(--accent); transition: width 0.25s ease;
+    }
+    .voter-list {
+      display: flex; flex-wrap: wrap; gap: 5px; min-height: 24px; align-items: center;
+    }
+    .voter-chip {
+      display: inline-flex; align-items: center; gap: 5px;
       font-size: 0.78rem; padding: 2px 8px; border-radius: 999px;
-      background: #eef2f6; color: #1f2933;
+      background: #fff; border: 1px solid var(--border); color: var(--text);
     }
-    .add-box {
-      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-      padding: 14px; margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px;
+    .voter-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .empty-hint { font-size: 0.78rem; color: #94a3b8; }
+
+    .match-foot {
+      margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: 0.8rem; color: var(--muted);
     }
-    .hint { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left;
+    }
+    th { background: var(--surface-2); font-weight: 600; color: var(--muted); }
+    .table-wrap { overflow-x: auto; }
+
+    dialog {
+      border: 1px solid var(--border); border-radius: 16px; padding: 18px;
+      max-width: 440px; width: calc(100% - 24px); background: var(--surface); color: var(--text);
+    }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+    }
+    .modal-head h2 { margin: 0; font-size: 1.1rem; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row > * { flex: 1; }
+    .muted-note { font-size: 0.82rem; color: var(--muted); }
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <div class="container">
     <header>
-      <div>
+      <div class="title-wrap">
         <h1>Darts-WM Favoriten</h1>
-        <div class="sub">Raum teilen, Favoriten waehlen, sofort sehen wer wen tippt</div>
+        <p>Gemeinsam auf eure Favoriten tippen &bull; Raum: <strong id="roomLabel">ally-pally-crew</strong></p>
       </div>
-      <button id="shareBtn" class="primary" type="button">Link kopieren</button>
+      <div class="header-actions">
+        <button type="button" id="openRoomBtn">Raum wechseln</button>
+        <button type="button" id="openAddBtn">+ Match</button>
+        <button type="button" class="primary" id="openShareBtn">Link teilen</button>
+      </div>
     </header>
 
-    <div class="bar">
-      <input id="nameInput" placeholder="Dein Name" maxlength="24" />
-      <input id="roomInput" placeholder="Raum-Code" maxlength="32" />
-      <button id="joinBtn" type="button">Raum laden</button>
-      <span id="status" class="status">Verbinde...</span>
+    <div class="panel user-bar">
+      <div class="user-fields">
+        <input id="nameInput" placeholder="Dein Name..." maxlength="22" />
+        <div class="colors" id="colorPicker" title="Deine Farbe"></div>
+      </div>
+      <div class="sync-badge">
+        <span class="dot" id="syncDot"></span>
+        <span id="syncText">Verbunden</span>
+      </div>
     </div>
 
-    <div id="matches"></div>
+    <div class="tabs" id="filterTabs"></div>
 
-    <form id="addForm" class="add-box">
-      <input id="p1Input" placeholder="Spieler 1" required />
-      <input id="p2Input" placeholder="Spieler 2" required />
-      <input id="roundInput" placeholder="Runde (z. B. Achtelfinale)" />
-      <button type="submit" class="primary">Match hinzufuegen</button>
-    </form>
-
-    <div class="hint">
-      Datenbank: <code>darts-wm-d1a87-default-rtdb.europe-west1.firebasedatabase.app</code>
-    </div>
+    <div id="mainView"></div>
   </div>
 
+  <!-- Teilen Dialog -->
+  <dialog id="shareDialog">
+    <div class="modal-head">
+      <h2>Freunde einladen</h2>
+      <button type="button" class="small" data-close="shareDialog">Schliessen</button>
+    </div>
+    <div class="stack">
+      <p class="muted-note">Schicke diesen Link in eure Gruppe. Alle landen automatisch im selben Raum und sehen eure Tipps live:</p>
+      <input id="shareUrlInput" readonly />
+      <div class="row">
+        <button type="button" class="primary" id="copyLinkBtn">Link kopieren</button>
+        <button type="button" id="waShareBtn">Per WhatsApp senden</button>
+      </div>
+      <p class="muted-note" id="copyFeedback"></p>
+    </div>
+  </dialog>
+
+  <!-- Raum wechseln Dialog -->
+  <dialog id="roomDialog">
+    <div class="modal-head">
+      <h2>Raum wechseln oder erstellen</h2>
+      <button type="button" class="small" data-close="roomDialog">Schliessen</button>
+    </div>
+    <form id="roomForm" class="stack">
+      <p class="muted-note">Gib einen beliebigen Raum-Namen ein (z. B. <code>darts-freitag</code>):</p>
+      <input id="roomInput" placeholder="Raum-Code" maxlength="32" required />
+      <button type="submit" class="primary">Raum oeffnen</button>
+    </form>
+  </dialog>
+
+  <!-- Neues Match Dialog -->
+  <dialog id="addDialog">
+    <div class="modal-head">
+      <h2>Neues Match hinzufuegen</h2>
+      <button type="button" class="small" data-close="addDialog">Schliessen</button>
+    </div>
+    <form id="addForm" class="stack">
+      <input id="p1Input" placeholder="Spieler 1 (z. B. Luke Humphries)" required />
+      <input id="p2Input" placeholder="Spieler 2 (z. B. Nathan Aspinall)" required />
+      <div class="row">
+        <input id="roundInput" placeholder="Runde (z. B. Achtelfinale)" value="Achtelfinale" />
+        <input id="timeInput" placeholder="Zeit (z. B. 30.12. 20:15)" />
+      </div>
+      <button type="submit" class="primary">Match speichern</button>
+    </form>
+  </dialog>
+
   <script>
-    const DB_BASE = "https://darts-wm-d1a87-default-rtdb.europe-west1.firebasedatabase.app";
-    const DEFAULT_MATCHES = {
-      m1: { round: "WM-Runde", p1: "Luke Littler", p2: "Gegner A", order: 1 },
-      m2: { round: "WM-Runde", p1: "Martin Schindler", p2: "Gegner B", order: 2 }
+    const DB_URL = "https://darts-wm-d1a87-default-rtdb.europe-west1.firebasedatabase.app";
+    const COLORS = ["#0f766e", "#2563eb", "#d97706", "#dc2626", "#7c3aed", "#db2777", "#059669", "#475569"];
+
+    const SEED_MATCHES = {
+      m1: { round: "3. Runde", time: "27.12. (Abgeschlossen)", p1: "Stephen Bunting", p2: "James Hurrell", winner: "p2", order: 1 },
+      m2: { round: "3. Runde", time: "27.12. (Abgeschlossen)", p1: "Jonny Clayton", p2: "Niels Zonneveld", winner: "p1", order: 2 },
+      m3: { round: "3. Runde", time: "27.12. Abend", p1: "Martin Schindler", p2: "Ryan Searle", winner: "", order: 3 },
+      m4: { round: "3. Runde", time: "27.12. Abend", p1: "Luke Littler", p2: "Mensur Suljovic", winner: "", order: 4 },
+      m5: { round: "3. Runde", time: "27.12. Abend", p1: "Beau Greaves", p2: "Daryl Gurney", winner: "", order: 5 },
+      m6: { round: "3. Runde", time: "28.12. Nachmittag", p1: "Gerwyn Price", p2: "Wesley Plaisier", winner: "", order: 6 },
+      m7: { round: "3. Runde", time: "28.12. Abend", p1: "Michael van Gerwen", p2: "Arno Merk", winner: "", order: 7 },
+      m8: { round: "3. Runde", time: "29.12. Abend", p1: "Luke Humphries", p2: "Gabriel Clemens", winner: "", order: 8 }
     };
 
-    const params = new URLSearchParams(location.search);
-    let room = (params.get("room") || localStorage.getItem("darts_room") || "ally-pally-crew")
-      .toLowerCase().replace(/[^a-z0-9-_]/g, "").slice(0, 32) || "ally-pally-crew";
-    let myName = (localStorage.getItem("darts_name") || "").trim();
+    const urlParams = new URLSearchParams(location.search);
+    let room = cleanRoom(urlParams.get("room") || localStorage.getItem("darts_wm_room") || "ally-pally-crew");
+    let myName = (localStorage.getItem("darts_wm_name") || "").trim();
+    let myColor = localStorage.getItem("darts_wm_color") || COLORS[0];
+    let activeTab = "all";
+    let state = { matches: {}, votes: {}, users: {} };
+    let isSaving = false;
 
-    const nameInput = document.getElementById("nameInput");
-    const roomInput = document.getElementById("roomInput");
-    const statusEl = document.getElementById("status");
-    const matchesEl = document.getElementById("matches");
-
-    nameInput.value = myName;
-    roomInput.value = room;
-
-    function roomUrl() {
-      const u = new URL(location.href);
-      u.searchParams.set("room", room);
-      return u.toString();
+    function cleanRoom(val) {
+      return String(val || "ally-pally-crew")
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]/g, "")
+        .slice(0, 32) || "ally-pally-crew";
     }
 
-    function setRoom(newRoom) {
-      room = (newRoom || "ally-pally-crew").toLowerCase().replace(/[^a-z0-9-_]/g, "").slice(0, 32) || "ally-pally-crew";
-      localStorage.setItem("darts_room", room);
-      roomInput.value = room;
-      history.replaceState(null, "", "?room=" + encodeURIComponent(room));
-      loadRoom();
+    function userKey(name) {
+      return encodeURIComponent(name.trim().toLowerCase().replace(/[.#$/[\]]/g, "_"));
     }
 
-    async function api(path, method = "GET", body = null) {
-      const res = await fetch(`${DB_BASE}/rooms/${encodeURIComponent(room)}${path}.json`, {
+    function esc(str) {
+      return String(str || "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function getShareUrl() {
+      const base = location.origin + location.pathname;
+      return `${base}?room=${encodeURIComponent(room)}`;
+    }
+
+    function setStatus(text, mode = "ok") {
+      document.getElementById("syncText").textContent = text;
+      const dot = document.getElementById("syncDot");
+      dot.className = "dot" + (mode === "err" ? " err" : mode === "busy" ? " busy" : "");
+    }
+
+    async function fb(path, method = "GET", body = null) {
+      const res = await fetch(`${DB_URL}/rooms/${encodeURIComponent(room)}${path}.json`, {
         method,
-        headers: body ? { "Content-Type": "application/json" } : undefined,
-        body: body ? JSON.stringify(body) : undefined
+        headers: body !== null ? { "Content-Type": "application/json" } : undefined,
+        body: body !== null ? JSON.stringify(body) : undefined
       });
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     }
 
-    let state = { matches: {}, votes: {} };
+    function initColorPicker() {
+      const el = document.getElementById("colorPicker");
+      el.innerHTML = COLORS.map(c => `
+        <button type="button" class="swatch ${c === myColor ? "active" : ""}"
+          style="background:${c}" data-color="${c}" aria-label="Farbe ${c}"></button>
+      `).join("");
+      el.addEventListener("click", async (e) => {
+        const btn = e.target.closest(".swatch");
+        if (!btn) return;
+        myColor = btn.dataset.color;
+        localStorage.setItem("darts_wm_color", myColor);
+        initColorPicker();
+        if (myName) {
+          await saveUserProfile();
+          render();
+        }
+      });
+    }
+
+    async function saveUserProfile() {
+      if (!myName) return;
+      try {
+        await fb(`/users/${userKey(myName)}`, "PUT", { name: myName, color: myColor });
+      } catch {}
+    }
+
+    async function syncRoom(forceSeed = false) {
+      if (isSaving) return;
+      try {
+        let data = await fb("");
+        if ((!data || !data.matches || Object.keys(data.matches).length === 0) && forceSeed) {
+          await fb("/matches", "PUT", SEED_MATCHES);
+          data = await fb("");
+        }
+        state = {
+          matches: (data && data.matches) || {},
+          votes: (data && data.votes) || {},
+          users: (data && data.users) || {}
+        };
+        setStatus("Live synchronisiert", "ok");
+        render();
+      } catch (err) {
+        setStatus("Verbindungsfehler (Firebase-Regeln pruefen)", "err");
+      }
+    }
+
+    function getMatchList() {
+      return Object.entries(state.matches)
+        .map(([id, m]) => ({ id, ...m }))
+        .sort((a, b) => (a.order ?? 999999) - (b.order ?? 999999));
+    }
+
+    function renderTabs(matches) {
+      const rounds = [...new Set(matches.map(m => m.round).filter(Boolean))];
+      const tabs = [
+        { id: "all", label: `Alle Spiele (${matches.length})` },
+        ...rounds.map(r => ({ id: "round:" + r, label: r })),
+        { id: "overview", label: "Wer tippt wen?" },
+        { id: "ranking", label: "Treffer-Tabelle" }
+      ];
+      if (!tabs.some(t => t.id === activeTab)) activeTab = "all";
+
+      const el = document.getElementById("filterTabs");
+      el.innerHTML = tabs.map(t => `
+        <button type="button" class="tab ${t.id === activeTab ? "active" : ""}" data-tab="${esc(t.id)}">
+          ${esc(t.label)}
+        </button>
+      `).join("");
+    }
 
     function render() {
-      const matches = Object.entries(state.matches || {})
-        .sort((a, b) => (a[1].order || 999) - (b[1].order || 999));
+      document.getElementById("roomLabel").textContent = room;
+      const matches = getMatchList();
+      renderTabs(matches);
+      const view = document.getElementById("mainView");
 
-      matchesEl.innerHTML = matches.map(([id, m]) => {
-        const matchVotes = (state.votes && state.votes[id]) || {};
-        const voters1 = [];
-        const voters2 = [];
-        let myPick = null;
-
-        for (const [voter, pick] of Object.entries(matchVotes)) {
-          if (pick === "p1") voters1.push(voter);
-          if (pick === "p2") voters2.push(voter);
-          if (myName && voter.toLowerCase() === myName.toLowerCase()) myPick = pick;
-        }
-
-        const tags = (list) => list.map(v => `<span class="tag">${esc(v)}</span>`).join("");
-
-        return `
-          <div class="match">
-            <div class="match-top">
-              <span>${esc(m.round || "Match")}</span>
-              <span>${voters1.length + voters2.length} Tipps</span>
-            </div>
-            <div class="choices">
-              <button type="button" class="pick ${myPick === "p1" ? "active" : ""}" data-id="${id}" data-pick="p1">
-                <span class="pick-name">${esc(m.p1)} (${voters1.length})</span>
-                <div class="voters">${tags(voters1)}</div>
-              </button>
-              <button type="button" class="pick ${myPick === "p2" ? "active" : ""}" data-id="${id}" data-pick="p2">
-                <span class="pick-name">${esc(m.p2)} (${voters2.length})</span>
-                <div class="voters">${tags(voters2)}</div>
-              </button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function esc(s) {
-      return String(s || "").replace(/[&<>"']/g, c => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[c]));
-    }
-
-    async function loadRoom() {
-      statusEl.textContent = "Lade Raum " + room + "...";
-      try {
-        let data = await api("");
-        if (!data || !data.matches) {
-          await api("/matches", "PUT", DEFAULT_MATCHES);
-          data = await api("");
-        }
-        state = { matches: data.matches || {}, votes: data.votes || {} };
-        statusEl.textContent = "Live: " + room;
-        render();
-      } catch (e) {
-        statusEl.textContent = "DB-Fehler (Regeln pruefen)";
-      }
-    }
-
-    matchesEl.addEventListener("click", async (ev) => {
-      const btn = ev.target.closest(".pick");
-      if (!btn) return;
-      myName = nameInput.value.trim();
-      if (!myName) {
-        nameInput.focus();
-        statusEl.textContent = "Bitte zuerst Namen eingeben";
+      if (activeTab === "overview") {
+        view.innerHTML = renderOverview(matches);
         return;
       }
-      localStorage.setItem("darts_name", myName);
-      const matchId = btn.dataset.id;
-      const pick = btn.dataset.pick;
-      const key = encodeURIComponent(myName.replace(/[.#$/[\]]/g, "_"));
-      try {
-        await api(`/votes/${matchId}/${key}`, "PUT", pick);
-        await loadRoom();
-      } catch {
-        statusEl.textContent = "Speichern fehlgeschlagen";
+      if (activeTab === "ranking") {
+        view.innerHTML = renderRanking(matches);
+        return;
       }
-    });
 
-    document.getElementById("addForm").addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      const p1 = document.getElementById("p1Input").value.trim();
-      const p2 = document.getElementById("p2Input").value.trim();
-      const round = document.getElementById("roundInput").value.trim() || "WM-Runde";
-      if (!p1 || !p2) return;
-      const id = "m_" + Date.now();
-      await api(`/matches/${id}`, "PUT", { p1, p2, round, order: Date.now() });
-      ev.target.reset();
-      await loadRoom();
-    });
+      const filtered = activeTab.startsWith("round:")
+        ? matches.filter(m => m.round === activeTab.slice(6))
+        : matches;
 
-    document.getElementById("joinBtn").addEventListener("click", () => setRoom(roomInput.value));
-    nameInput.addEventListener("change", () => {
+      if (filtered.length === 0) {
+        view.innerHTML = `<div class="panel">Keine Spiele in dieser Ansicht. Klicke oben auf <strong>+ Match</strong>.</div>`;
+        return;
+      }
+
+      view.innerHTML = filtered.map(m => renderMatchCard(m)).join("");
+    }
+
+    function renderMatchCard(m) {
+      const mVotes = state.votes[m.id] || {};
+      const p1Voters = [];
+      const p2Voters = [];
+      let myPick = "";
+
+      for (const [k, v] of Object.entries(mVotes)) {
+        const entry = typeof v === "string" ? { name: k, pick: v } : v;
+        if (!entry || !entry.pick) continue;
+        const prof = state.users[k] || {};
+        const voter = {
+          name: entry.name || prof.name || decodeURIComponent(k),
+          color: entry.color || prof.color || "#0f766e"
+        };
+        if (entry.pick === "p1") p1Voters.push(voter);
+        if (entry.pick === "p2") p2Voters.push(voter);
+        if (myName && voter.name.toLowerCase() === myName.toLowerCase()) {
+          myPick = entry.pick;
+        }
+      }
+
+      const total = p1Voters.length + p2Voters.length;
+      const pct1 = total ? Math.round((p1Voters.length / total) * 100) : 0;
+      const pct2 = total ? 100 - pct1 : 0;
+
+      const chips = (list) => list.length
+        ? list.map(v => `
+            <span class="voter-chip">
+              <span class="voter-dot" style="background:${esc(v.color)}"></span>
+              ${esc(v.name)}
+            </span>
+          `).join("")
+        : `<span class="empty-hint">Noch keine Tipps</span>`;
+
+      return `
+        <div class="match-card">
+          <div class="match-head">
+            <div class="match-meta">
+              <span class="pill">${esc(m.round || "WM")}</span>
+              ${m.time ? `<span>${esc(m.time)}</span>` : ""}
+              ${m.winner ? `<span class="pill done">Sieger: ${esc(m.winner === "p1" ? m.p1 : m.p2)}</span>` : ""}
+            </div>
+            <span>${total} ${total === 1 ? "Tipp" : "Tipps"}</span>
+          </div>
+
+          <div class="players-grid">
+            <button type="button" class="player-btn ${myPick === "p1" ? "selected" : ""} ${m.winner === "p1" ? "winner" : ""}"
+              data-action="vote" data-id="${esc(m.id)}" data-pick="p1">
+              <div class="player-top">
+                <span class="player-name">${esc(m.p1)}</span>
+                <span class="pct">${p1Voters.length} (${pct1}%)</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct1}%"></div></div>
+              <div class="voter-list">${chips(p1Voters)}</div>
+            </button>
+
+            <button type="button" class="player-btn ${myPick === "p2" ? "selected" : ""} ${m.winner === "p2" ? "winner" : ""}"
+              data-action="vote" data-id="${esc(m.id)}" data-pick="p2">
+              <div class="player-top">
+                <span class="player-name">${esc(m.p2)}</span>
+                <span class="pct">${p2Voters.length} (${pct2}%)</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct2}%"></div></div>
+              <div class="voter-list">${chips(p2Voters)}</div>
+            </button>
+          </div>
+
+          <div class="match-foot">
+            <span>Klicke auf deinen Favoriten</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="small" data-action="winner" data-id="${esc(m.id)}" data-win="p1">Sieger: ${esc(m.p1)}</button>
+              <button type="button" class="small" data-action="winner" data-id="${esc(m.id)}" data-win="p2">Sieger: ${esc(m.p2)}</button>
+              ${m.winner ? `<button type="button" class="small" data-action="winner" data-id="${esc(m.id)}" data-win="">Reset</button>` : ""}
+              <button type="button" class="small" data-action="delete" data-id="${esc(m.id)}">Loeschen</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getAllParticipants(matches) {
+      const map = new Map();
+      for (const [k, u] of Object.entries(state.users)) {
+        if (u && u.name) map.set(u.name.toLowerCase(), { key: k, name: u.name, color: u.color || "#0f766e" });
+      }
+      for (const m of matches) {
+        const mVotes = state.votes[m.id] || {};
+        for (const [k, v] of Object.entries(mVotes)) {
+          const name = (typeof v === "object" ? v.name : "") || decodeURIComponent(k);
+          const color = (typeof v === "object" ? v.color : "") || "#0f766e";
+          if (!map.has(name.toLowerCase())) map.set(name.toLowerCase(), { key: k, name, color });
+        }
+      }
+      return [...map.values()];
+    }
+
+    function renderOverview(matches) {
+      const people = getAllParticipants(matches);
+      if (!people.length) {
+        return `<div class="panel">Noch keine Teilnehmer im Raum. Gib oben deinen Namen ein und waehle einen Favoriten.</div>`;
+      }
+      return `
+        <div class="panel table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Match</th>
+                ${people.map(p => `<th><span class="voter-dot" style="display:inline-block;background:${esc(p.color)};margin-right:5px"></span>${esc(p.name)}</th>`).join("")}
+              </tr>
+            </thead>
+            <tbody>
+              ${matches.map(m => {
+                const mVotes = state.votes[m.id] || {};
+                return `
+                  <tr>
+                    <td><strong>${esc(m.p1)}</strong> vs. <strong>${esc(m.p2)}</strong><br><span class="muted-note">${esc(m.round || "")}</span></td>
+                    ${people.map(p => {
+                      const entry = Object.values(mVotes).find(v => (v.name || "").toLowerCase() === p.name.toLowerCase());
+                      if (!entry || !entry.pick) return `<td class="muted-note">&ndash;</td>`;
+                      const pickedName = entry.pick === "p1" ? m.p1 : m.p2;
+                      const ok = m.winner && m.winner === entry.pick;
+                      return `<td>${esc(pickedName)} ${ok ? "&#10003;" : ""}</td>`;
+                    }).join("")}
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderRanking(matches) {
+      const people = getAllParticipants(matches);
+      const finished = matches.filter(m => m.winner === "p1" || m.winner === "p2");
+      if (!people.length) {
+        return `<div class="panel">Noch keine Tipps vorhanden.</div>`;
+      }
+      const rows = people.map(p => {
+        let hits = 0;
+        let totalPicks = 0;
+        for (const m of matches) {
+          const mVotes = state.votes[m.id] || {};
+          const entry = Object.values(mVotes).find(v => (v.name || "").toLowerCase() === p.name.toLowerCase());
+          if (entry && entry.pick) {
+            totalPicks++;
+            if (m.winner && m.winner === entry.pick) hits++;
+          }
+        }
+        return { ...p, hits, totalPicks };
+      }).sort((a, b) => b.hits - a.hits || b.totalPicks - a.totalPicks);
+
+      return `
+        <div class="panel table-wrap">
+          <p class="muted-note" style="margin-top:0">Abgeschlossene Spiele: <strong>${finished.length}</strong> von ${matches.length}</p>
+          <table>
+            <thead>
+              <tr><th>Platz</th><th>Name</th><th>Richtige Favoriten</th><th>Abgegebene Tipps</th></tr>
+            </thead>
+            <tbody>
+              ${rows.map((r, i) => `
+                <tr>
+                  <td>${i + 1}.</td>
+                  <td><span class="voter-dot" style="display:inline-block;background:${esc(r.color)};margin-right:6px"></span><strong>${esc(r.name)}</strong></td>
+                  <td><strong>${r.hits}</strong></td>
+                  <td>${r.totalPicks}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // Event Listeners
+    const nameInput = document.getElementById("nameInput");
+    nameInput.value = myName;
+    nameInput.addEventListener("change", async () => {
       myName = nameInput.value.trim();
-      localStorage.setItem("darts_name", myName);
+      localStorage.setItem("darts_wm_name", myName);
+      await saveUserProfile();
       render();
     });
 
-    document.getElementById("shareBtn").addEventListener("click", async () => {
-      const url = roomUrl();
-      try { await navigator.clipboard.writeText(url); } catch {}
-      alert("Link kopiert:\n" + url);
+    document.getElementById("filterTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".tab");
+      if (!btn) return;
+      activeTab = btn.dataset.tab;
+      render();
     });
 
-    setInterval(loadRoom, 5000);
-    loadRoom();
+    document.getElementById("mainView").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+
+      if (action === "vote") {
+        myName = nameInput.value.trim();
+        if (!myName) {
+          nameInput.focus();
+          setStatus("Bitte zuerst deinen Namen eingeben", "busy");
+          return;
+        }
+        localStorage.setItem("darts_wm_name", myName);
+        const pick = btn.dataset.pick;
+        const uKey = userKey(myName);
+        const current = state.votes[id] && state.votes[id][uKey];
+        const nextPick = current && current.pick === pick ? null : pick;
+
+        isSaving = true;
+        setStatus("Speichere Tipp...", "busy");
+        try {
+          await saveUserProfile();
+          await fb(`/votes/${id}/${uKey}`, "PUT", nextPick ? { name: myName, color: myColor, pick: nextPick } : null);
+        } finally {
+          isSaving = false;
+          await syncRoom(false);
+        }
+      }
+
+      if (action === "winner") {
+        isSaving = true;
+        setStatus("Aktualisiere Ergebnis...", "busy");
+        try {
+          await fb(`/matches/${id}/winner`, "PUT", btn.dataset.win);
+        } finally {
+          isSaving = false;
+          await syncRoom(false);
+        }
+      }
+
+      if (action === "delete") {
+        if (!confirm("Dieses Match wirklich loeschen?")) return;
+        isSaving = true;
+        try {
+          await fb(`/matches/${id}`, "DELETE");
+          await fb(`/votes/${id}`, "DELETE");
+        } finally {
+          isSaving = false;
+          await syncRoom(false);
+        }
+      }
+    });
+
+    // Modals
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.addEventListener("click", () => document.getElementById(btn.dataset.close).close());
+    });
+
+    document.getElementById("openShareBtn").addEventListener("click", () => {
+      const shareUrl = getShareUrl();
+      document.getElementById("shareUrlInput").value = shareUrl;
+      document.getElementById("copyFeedback").textContent = "";
+      document.getElementById("shareDialog").showModal();
+    });
+
+    document.getElementById("copyLinkBtn").addEventListener("click", async () => {
+      const val = document.getElementById("shareUrlInput").value;
+      try {
+        await navigator.clipboard.writeText(val);
+        document.getElementById("copyFeedback").textContent = "Link in die Zwischenablage kopiert!";
+      } catch {
+        document.getElementById("shareUrlInput").select();
+        document.getElementById("copyFeedback").textContent = "Bitte Link oben manuell kopieren.";
+      }
+    });
+
+    document.getElementById("waShareBtn").addEventListener("click", () => {
+      const url = getShareUrl();
+      const text = `Komm in unsere Darts-WM Favoriten-Runde (${room}): ${url}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    });
+
+    document.getElementById("openRoomBtn").addEventListener("click", () => {
+      document.getElementById("roomInput").value = room;
+      document.getElementById("roomDialog").showModal();
+    });
+
+    document.getElementById("roomForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      room = cleanRoom(document.getElementById("roomInput").value);
+      localStorage.setItem("darts_wm_room", room);
+      history.replaceState(null, "", `?room=${encodeURIComponent(room)}`);
+      document.getElementById("roomDialog").close();
+      await syncRoom(true);
+    });
+
+    document.getElementById("openAddBtn").addEventListener("click", () => {
+      document.getElementById("addDialog").showModal();
+    });
+
+    document.getElementById("addForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const p1 = document.getElementById("p1Input").value.trim();
+      const p2 = document.getElementById("p2Input").value.trim();
+      const round = document.getElementById("roundInput").value.trim() || "WM-Runde";
+      const time = document.getElementById("timeInput").value.trim();
+      if (!p1 || !p2) return;
+
+      const id = "m_" + Date.now();
+      isSaving = true;
+      document.getElementById("addDialog").close();
+      try {
+        await fb(`/matches/${id}`, "PUT", { p1, p2, round, time, winner: "", order: Date.now() });
+        e.target.reset();
+        document.getElementById("roundInput").value = round;
+      } finally {
+        isSaving = false;
+        await syncRoom(false);
+      }
+    });
+
+    initColorPicker();
+    syncRoom(true);
+    setInterval(() => syncRoom(false), 3500);
   </script>
 </body>
 </html>
-
