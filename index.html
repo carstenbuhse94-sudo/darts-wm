@@ -55,13 +55,6 @@ td,th{text-align:left;padding:8px;border-bottom:1px solid #443c80}
 <script>
 const DB_URL = "https://darts-wm-d1a87-default-rtdb.europe-west1.firebasedatabase.app";
 const COLORS = ["#2dd4bf","#60a5fa","#fbbf24","#f87171","#a78bfa","#f472b6"];
-const SEED = {};
-[["27.12.","Stephen Bunting","James Hurrell","p2"],["27.12.","Jonny Clayton","Niels Zonneveld","p1"],
- ["27.12. Abend","Martin Schindler","Ryan Searle"],["27.12. Abend","Luke Littler","Mensur Suljovic"],
- ["27.12. Abend","Beau Greaves","Daryl Gurney"],["28.12. Nachmittag","Gerwyn Price","Wesley Plaisier"],
- ["28.12. Abend","Michael van Gerwen","Arno Merk"],["29.12. Abend","Luke Humphries","Gabriel Clemens"]]
-.forEach(([time,p1,p2,winner=""],i) => SEED["m"+(i+1)] = {round:"3. Runde",time,p1,p2,winner,order:i+1});
-
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const clean = s => String(s || "").toLowerCase().replace(/[^a-z0-9_-]/g,"").slice(0,32) || "ally-pally-crew";
@@ -73,8 +66,7 @@ let room = clean(new URLSearchParams(location.search).get("room") || load("darts
 let myName = load("darts_wm_name");
 let myColor = load("darts_wm_color") || COLORS[0];
 let tab = "spiele";
-let data = {matches:{...SEED}, votes:{}};
-const valid = o => Object.fromEntries(Object.entries(o || {}).filter(([,m]) => m?.p1 && m?.p2));
+let data = {matches:{}, votes:{}};
 
 async function db(path, method="GET", body) {
   const url = `${DB_URL}/rooms/${room}${path.split("/").map(encodeURIComponent).join("/")}.json`;
@@ -87,13 +79,9 @@ async function db(path, method="GET", body) {
 async function sync() {
   const r = room;
   try {
-    let d = await db("");
-    if (!Object.keys(valid(d?.matches)).length) {
-      await db("/matches","PATCH",SEED);
-      d = await db("");
-    }
+    const d = await db("");
     if (r !== room) return;
-    data = {matches: valid(d?.matches), votes: d?.votes || {}};
+    data = {matches: d?.matches || {}, votes: d?.votes || {}};
     $("status").textContent = "🟢 Live synchronisiert";
     render();
   } catch (e) {
@@ -107,15 +95,20 @@ async function change(path, method, body) {
   await sync();
 }
 
-const matches = () => Object.entries(data.matches).map(([id,m]) => ({id,...m})).sort((a,b) => a.order - b.order);
-const votes = id => Object.entries(data.votes[id] || {}).map(([key,v]) => ({key,...v}));
+const matches = () => Object.entries(data.matches).map(([id,m]) => ({...m, id,
+    p1: m.p1 || m.player1?.name, p2: m.p2 || m.player2?.name,
+    time: [m.dateLabel, m.time].filter(Boolean).join(", ")}))
+  .filter(m => m.p1 && m.p2).sort((a,b) => a.order - b.order);
+const votes = id => Object.entries(data.votes[id] || {}).map(([key,v]) =>
+  typeof v === "string" ? {key, name:key, pick:v} : {key, ...v});
+const isMe = v => String(v.name).toLowerCase() === myName.toLowerCase();
 
 function card(m) {
   const all = votes(m.id);
   const player = p => {
     const list = all.filter(v => v.pick === p);
     const pct = all.length ? Math.round(list.length / all.length * 100) : 0;
-    const mine = list.some(v => v.key === keyOf(myName));
+    const mine = list.some(isMe);
     return `<button class="player ${mine?"on":""} ${m.winner===p?"won":""}" data-vote="${p}" data-id="${esc(m.id)}">
       <b>${esc(m[p])}</b> <small>${pct}%</small><div class="bar"><i style="width:${pct}%"></i></div>
       ${list.map(v => `<span class="chip" style="color:${esc(v.color)}">● ${esc(v.name)}</span>`).join("") || "<small>Noch keine Tipps</small>"}
@@ -133,7 +126,7 @@ function ranking() {
   for (const m of matches()) {
     const all = votes(m.id);
     for (const v of all) {
-      const p = people[v.key] ||= {name:v.name, points:0, hits:0, tips:0};
+      const p = people[String(v.name).toLowerCase()] ||= {name:v.name, points:0, hits:0, tips:0};
       p.tips++;
       if (v.pick !== m.winner) continue;
       p.hits++;
@@ -180,9 +173,9 @@ document.addEventListener("click", async e => {
     myName = $("name").value.trim();
     if (!myName) { alert("Bitte zuerst deinen Namen eingeben."); return; }
     save("darts_wm_name", myName);
-    const key = keyOf(myName);
-    const path = `/votes/${id}/${key}`;
-    if (data.votes[id]?.[key]?.pick === vote) await change(path, "DELETE");
+    const mine = votes(id).find(isMe);
+    const path = `/votes/${id}/${mine?.key || keyOf(myName)}`;
+    if (mine?.pick === vote) await change(path, "DELETE");
     else { party(e.clientX, e.clientY); await change(path, "PUT", {name:myName, color:myColor, pick:vote}); }
   }
   if (win !== undefined) await change(`/matches/${id}/winner`, "PUT", win);
@@ -198,7 +191,7 @@ $("roomBtn").onclick = () => {
   room = clean(r);
   save("darts_wm_room", room);
   history.replaceState(null, "", "?room=" + room);
-  data = {matches:{...SEED}, votes:{}};
+  data = {matches:{}, votes:{}};
   render();
   sync();
 };
