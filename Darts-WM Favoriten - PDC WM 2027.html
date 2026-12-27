@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Darts-WM Favoriten • PDC WM 2027</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F8FAFC;
+            color: #0F172A;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-600 selection:text-white">
+
+    <!-- Dezente Toast-Meldung -->
+    <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4"></div>
+
+    <!-- Kompakter, ruhiger Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <!-- Titel & Live-Status -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span id="sync-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 flex-shrink-0 transition-colors" title="Verbinde..."></span>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-sm sm:text-base text-slate-900 truncate">
+                            Darts-WM Favoriten
+                        </h1>
+                        <span id="sync-status-text" class="hidden sm:inline-block text-[11px] font-medium text-slate-400">Verbinde...</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-xs text-slate-500">
+                        <span class="truncate">Raum: <strong id="current-room-label" class="font-semibold text-slate-700">ally-pally-crew</strong></span>
+                        <span>·</span>
+                        <button onclick="openRoomModal()" class="text-slate-600 hover:text-slate-900 underline underline-offset-2 cursor-pointer">
+                            wechseln
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nutzername & Teilen -->
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <button onclick="openNameModal()" id="user-pill-btn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200/80 transition cursor-pointer" title="Name & Farbe ändern">
+                    <span id="user-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-600 flex-shrink-0"></span>
+                    <span id="user-name-display" class="max-w-[85px] sm:max-w-[120px] truncate">Name wählen</span>
+                </button>
+
+                <button onclick="openShareModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer shadow-2xs">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+                    </svg>
+                    <span>Link teilen</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hauptbereich -->
+    <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-6 space-y-5">
+
+        <!-- Hinweis-Banner bei Datenbank-Berechtigungsfehler -->
+        <div id="db-error-banner" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-4 text-xs text-rose-800 space-y-1">
+            <div class="font-bold">Datenbank-Zugriff blockiert</div>
+            <p id="db-error-msg">Bitte prüfe in deiner Firebase Realtime Database unter „Regeln“, ob <code>.read</code> und <code>.write</code> auf <code>true</code> gesetzt sind.</p>
+        </div>
+
+        <!-- Einmaliges Namens-Banner (verschwindet dauerhaft nach Eingabe) -->
+        <div id="onboarding-banner" class="hidden bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-900">Wie heißt du?</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Dein Name wird dauerhaft gespeichert, damit deine Freunde deine Favoriten sehen.</p>
+            </div>
+            <form onsubmit="handleInlineNameSubmit(event)" class="flex gap-2">
+                <input type="text" id="inline-name-input" maxlength="20" placeholder="Dein Name" class="w-full sm:w-44 bg-slate-50 border border-slate-300 focus:border-slate-900 rounded-xl px-3 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none" required>
+                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-4 py-2 rounded-xl transition cursor-pointer whitespace-nowrap">
+                    Speichern
+                </button>
+            </form>
+        </div>
+
+        <!-- Navigation & Match hinzufügen -->
+        <div class="flex items-center justify-between gap-2">
+            <div class="inline-flex bg-slate-200/75 p-1 rounded-xl">
+                <button onclick="switchMainTab('matches')" id="tab-matches" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition cursor-pointer">
+                    Spiele
+                </button>
+                <button onclick="switchMainTab('matrix')" id="tab-matrix" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                    Wer tippt wen?
+                </button>
+            </div>
+
+            <button onclick="openAddMatchModal()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 hover:border-slate-300 text-slate-700 transition cursor-pointer shadow-2xs">
+                <span>+ Match hinzufügen</span>
+            </button>
+        </div>
+
+        <!-- ANSICHT 1: SPIELE & FAVORITEN -->
+        <section id="view-matches" class="space-y-5">
+            <!-- Tagesfilter -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="filter-bar">
+                <button onclick="setDayFilter('all')" data-filter="all" class="filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white transition whitespace-nowrap cursor-pointer">
+                    Alle
+                </button>
+                <button onclick="setDayFilter('today')" data-filter="today" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:border-slate-300 transition whitespace-nowrap cursor-pointer">
+                    Heute (27.12.)
+                </button>
+                <button onclick="setDayFilter('tomorrow')" data-filter="tomorrow" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:border-slate-300 transition whitespace-nowrap cursor-pointer">
+                    Morgen (28.12.)
+                </button>
+                <button onclick="setDayFilter('tuesday')" data-filter="tuesday" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:border-slate-300 transition whitespace-nowrap cursor-pointer">
+                    Dienstag (29.12.)
+                </button>
+                <button onclick="setDayFilter('later')" data-filter="later" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:border-slate-300 transition whitespace-nowrap cursor-pointer">
+                    K.O.-Runden
+                </button>
+                <button onclick="setDayFilter('finished')" data-filter="finished" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:border-slate-300 transition whitespace-nowrap cursor-pointer">
+                    Beendet
+                </button>
+            </div>
+
+            <!-- Ladezustand -->
+            <div id="matches-loading" class="space-y-3">
+                <div class="h-40 rounded-2xl bg-white border border-slate-200 animate-pulse"></div>
+                <div class="h-40 rounded-2xl bg-white border border-slate-200 animate-pulse"></div>
+                <div class="h-40 rounded-2xl bg-white border border-slate-200 animate-pulse"></div>
+            </div>
+
+            <!-- Spiele-Liste -->
+            <div id="matches-container" class="space-y-7 hidden"></div>
+        </section>
+
+        <!-- ANSICHT 2: ÜBERSICHT (WER TIPPT WEN?) -->
+        <section id="view-matrix" class="hidden">
+            <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
+                <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold text-slate-900">Wer tippt wen?</h2>
+                    <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none">
+                        <input type="checkbox" id="matrix-hide-finished" onchange="renderMatrix()" class="rounded border-slate-300 text-emerald-600 focus:ring-0">
+                        <span>Beendete ausblenden</span>
+                    </label>
+                </div>
+                <div id="matrix-table-wrapper" class="overflow-x-auto"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-6 px-4 text-center text-xs text-slate-400">
+        PDC Darts-WM 2027 · Alexandra Palace · Live-Sync aktiv
+    </footer>
+
+    <!-- MODAL: Link & WhatsApp teilen -->
+    <div id="share-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">Freunde einladen</h3>
+                <button onclick="closeModal('share-modal')" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">✕</button>
+            </div>
+
+            <p class="text-xs text-slate-500 leading-relaxed">
+                Schicke diesen Link in eure Gruppe. Alle, die ihn öffnen, landen direkt im Raum <strong id="share-room-name-text" class="text-slate-800">ally-pally-crew</strong> und sehen eure Favoriten live.
+            </p>
+
+            <!-- Direkter Link -->
+            <div class="space-y-1.5">
+                <label class="block text-xs font-medium text-slate-600">Direkter Raum-Link</label>
+                <div class="flex gap-2">
+                    <input type="text" id="share-url-input" readonly class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 outline-none select-all">
+                    <button onclick="copyShareUrl()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap">
+                        Kopieren
+                    </button>
+                </div>
+            </div>
+
+            <!-- Direkt über WhatsApp teilen -->
+            <a id="whatsapp-share-link" href="#" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shadow-2xs">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/>
+                </svg>
+                <span>Per WhatsApp teilen</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- MODAL: Name & Farbe ändern -->
+    <div id="name-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">Dein Profil</h3>
+                <button onclick="closeModal('name-modal')" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="handleModalNameSubmit(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Dein Name (bleibt im Browser gespeichert)</label>
+                    <input type="text" id="modal-name-input" maxlength="20" placeholder="z. B. Lukas" class="w-full bg-slate-50 border border-slate-300 focus:border-slate-900 rounded-xl px-3.5 py-2 text-sm text-slate-900 outline-none" required>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1.5">Deine Farbe</label>
+                    <div class="flex items-center gap-2.5" id="color-picker-row"></div>
+                </div>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" onclick="closeModal('name-modal')" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Abbrechen</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Raum wechseln -->
+    <div id="room-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">Raum wechseln</h3>
+                <button onclick="closeModal('room-modal')" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">✕</button>
+            </div>
+            <p class="text-xs text-slate-500">
+                Alle Teilnehmer im selben Raum sehen denselben Spielplan und alle Tipps in Echtzeit.
+            </p>
+            <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                <span class="text-xs font-semibold text-slate-800">ally-pally-crew</span>
+                <button onclick="switchRoom('ally-pally-crew')" class="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer">Öffnen</button>
+            </div>
+            <form onsubmit="handleCustomRoomSubmit(event)" class="space-y-3">
+                <input type="text" id="custom-room-input" maxlength="30" placeholder="Eigener Raum-Name (z. B. dart-runde)" class="w-full bg-slate-50 border border-slate-300 focus:border-slate-900 rounded-xl px-3.5 py-2 text-sm text-slate-900 outline-none" required>
+                <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer">
+                    Raum betreten
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Neues Match hinzufügen -->
+    <div id="add-match-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">Neues Match hinzufügen</h3>
+                <button onclick="closeModal('add-match-modal')" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="handleAddMatchSubmit(event)" class="space-y-3.5">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Runde</label>
+                        <select id="new-match-round" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+                            <option value="3. Runde">3. Runde</option>
+                            <option value="Achtelfinale" selected>Achtelfinale</option>
+                            <option value="Viertelfinale">Viertelfinale</option>
+                            <option value="Halbfinale">Halbfinale</option>
+                            <option value="Finale">Finale</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Tag & Uhrzeit</label>
+                        <input type="text" id="new-match-time" placeholder="z. B. Mi, 20:15 Uhr" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 outline-none" required>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <input type="text" id="new-p1-name" placeholder="Spieler 1" class="col-span-2 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 outline-none" required>
+                    <select id="new-p1-country" class="bg-slate-50 border border-slate-300 rounded-xl px-2 py-2 text-xs text-slate-900 outline-none">
+                        <option value="ENG">🏴󠁧󠁢󠁥󠁮󠁧󠁿 ENG</option>
+                        <option value="GER">🇩🇪 GER</option>
+                        <option value="NED">🇳🇱 NED</option>
+                        <option value="SCO">🏴󠁧󠁢󠁳󠁣󠁴󠁿 SCO</option>
+                        <option value="WAL">🏴󠁧󠁢󠁷󠁬󠁳󠁿 WAL</option>
+                        <option value="NIR">🇬🇧 NIR</option>
+                        <option value="IRL">🇮🇪 IRL</option>
+                        <option value="BEL">🇧🇪 BEL</option>
+                        <option value="AUT">🇦🇹 AUT</option>
+                        <option value="POL">🇵🇱 POL</option>
+                        <option value="CZE">🇨🇿 CZE</option>
+                        <option value="NOR">🇳🇴 NOR</option>
+                        <option value="HKG">🇭🇰 HKG</option>
+                        <option value="AUS">🇦🇺 AUS</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <input type="text" id="new-p2-name" placeholder="Spieler 2" class="col-span-2 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 outline-none" required>
+                    <select id="new-p2-country" class="bg-slate-50 border border-slate-300 rounded-xl px-2 py-2 text-xs text-slate-900 outline-none">
+                        <option value="GER">🇩🇪 GER</option>
+                        <option value="ENG">🏴󠁧󠁢󠁥󠁮󠁧󠁿 ENG</option>
+                        <option value="NED">🇳🇱 NED</option>
+                        <option value="SCO">🏴󠁧󠁢󠁳󠁣󠁴󠁿 SCO</option>
+                        <option value="WAL">🏴󠁧󠁢󠁷󠁬󠁳󠁿 WAL</option>
+                        <option value="NIR">🇬🇧 NIR</option>
+                        <option value="IRL">🇮🇪 IRL</option>
+                        <option value="BEL">🇧🇪 BEL</option>
+                        <option value="AUT">🇦🇹 AUT</option>
+                        <option value="POL">🇵🇱 POL</option>
+                        <option value="CZE">🇨🇿 CZE</option>
+                        <option value="NOR">🇳🇴 NOR</option>
+                        <option value="HKG">🇭🇰 HKG</option>
+                        <option value="AUS">🇦🇺 AUS</option>
+                    </select>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" onclick="closeModal('add-match-modal')" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Abbrechen</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer">Hinzufügen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Sieger / Ergebnis eintragen -->
+    <div id="finish-match-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">Sieger eintragen</h3>
+                <button onclick="closeModal('finish-match-modal')" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">✕</button>
+            </div>
+            <p class="text-xs text-slate-500" id="finish-match-subtitle"></p>
+            <input type="hidden" id="finish-match-id">
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="confirmMatchResult('p1')" class="p-3 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-500 text-center transition cursor-pointer">
+                    <div class="font-semibold text-xs text-slate-900" id="finish-p1-label">Spieler 1</div>
+                </button>
+                <button type="button" onclick="confirmMatchResult('p2')" class="p-3 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-500 text-center transition cursor-pointer">
+                    <div class="font-semibold text-xs text-slate-900" id="finish-p2-label">Spieler 2</div>
+                </button>
+            </div>
+            <input type="text" id="finish-score-input" placeholder="Optional: Ergebnis (z. B. 4:2)" maxlength="10" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 outline-none">
+            <div class="flex items-center justify-between pt-1">
+                <button type="button" onclick="reopenMatch()" id="reopen-match-btn" class="text-xs text-slate-500 hover:text-slate-800 underline hidden cursor-pointer">
+                    Wieder öffnen
+                </button>
+                <button type="button" onclick="closeModal('finish-match-modal')" class="ml-auto px-3.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Schließen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- App-Logik mit Firebase Realtime Database REST API -->
+    <script>
+        // --- 1. FIREBASE REALTIME DATABASE KONFIGURATION ---
+        const FIREBASE_DB_URL = 'https://darts-wm-d1a87-default-rtdb.europe-west1.firebasedatabase.app';
+        const POLL_INTERVAL_MS = 2500;
+
+        // --- 2. URL & RAUM-VERWALTUNG ---
+        function sanitizeRoomSlug(str) {
+            return String(str || '')
+                .toLowerCase()
+                .trim()
+                .replace(/[^a-z0-9-_]/g, '-')
+                .replace(/-+/g, '-')
+                .replace(/^-|-$/g, '') || 'ally-pally-crew';
+        }
+
+        function getInitialRoom() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const qRoom = params.get('room');
+                if (qRoom && qRoom.trim().length > 0) {
+                    return sanitizeRoomSlug(qRoom);
+                }
+            } catch (e) {}
+            return 'ally-pally-crew';
+        }
+
+        function buildCleanShareUrl(roomSlug) {
+            const origin = window.location.origin;
+            const pathname = window.location.pathname;
+            return `${origin}${pathname}?room=${encodeURIComponent(roomSlug)}`;
+        }
+
+        let currentRoom = getInitialRoom();
+
+        // --- 3. DAUERHAFTE NAMENSSPEICHERUNG (localStorage) ---
+        const PROFILE_STORAGE_KEY = 'darts_wm_user_profile';
+        const BADGE_COLORS = [
+            { bg: '#059669', label: 'Smaragd' },
+            { bg: '#2563EB', label: 'Blau' },
+            { bg: '#E11D48', label: 'Rot' },
+            { bg: '#D97706', label: 'Bernstein' },
+            { bg: '#7C3AED', label: 'Violett' },
+            { bg: '#0F172A', label: 'Anthrazit' }
+        ];
+
+        function loadUserProfile() {
+            let profile = null;
+            try {
+                const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+                if (raw) profile = JSON.parse(raw);
+            } catch (e) {}
+
+            if (!profile || !profile.userId) {
+                profile = {
+                    userId: 'u_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36),
+                    name: '',
+                    color: BADGE_COLORS[Math.floor(Math.random() * BADGE_COLORS.length)].bg
+                };
+                saveUserProfile(profile);
+            }
+            return profile;
+        }
+
+        function saveUserProfile(profile) {
+            try {
+                localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+            } catch (e) {}
+        }
+
+        let userProfile = loadUserProfile();
+        let roomMatchesMap = {}; // { [matchId]: matchObj }
+        let roomVotesMap = {};   // { [matchId]: { [userId]: voteObj } }
+        let activeDayFilter = 'all';
+        let pollTimer = null;
+        let isInitialLoadDone = false;
+        let pendingWrites = 0;
+
+        const COUNTRY_FLAGS = {
+            'GER': '🇩🇪', 'ENG': '🏴󠁧󠁢󠁥󠁮󠁧󠁿', 'NED': '🇳🇱', 'SCO': '🏴󠁧󠁢󠁳󠁣󠁴󠁿',
+            'WAL': '🏴󠁧󠁢󠁷󠁬󠁳󠁿', 'NIR': '🇬🇧', 'IRL': '🇮🇪', 'POL': '🇵🇱',
+            'CZE': '🇨🇿', 'NOR': '🇳🇴', 'HKG': '🇭🇰', 'BEL': '🇧🇪',
+            'AUT': '🇦🇹', 'AUS': '🇦🇺'
+        };
+
+        // --- 4. AKTUELLER SPIELPLAN PDC DARTS-WM 2027 (3. RUNDE: 27.–29. DEZ. 2026) ---
+        const INITIAL_MATCHES_2027 = {
+            'm_2027_r3_01': {
+                id: 'm_2027_r3_01', order: 1, dayGroup: 'today',
+                dateLabel: 'Heute · Sonntag, 27. Dez. (Nachmittag)', round: '3. Runde', time: '13:45 Uhr',
+                player1: { name: 'Wesley Plaisier', country: 'NED' },
+                player2: { name: 'Krzysztof Ratajski', country: 'POL' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_02': {
+                id: 'm_2027_r3_02', order: 2, dayGroup: 'today',
+                dateLabel: 'Heute · Sonntag, 27. Dez. (Nachmittag)', round: '3. Runde', time: '15:15 Uhr',
+                player1: { name: 'Andrew Gilding', country: 'ENG' },
+                player2: { name: 'Luke Woodhouse', country: 'ENG' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_03': {
+                id: 'm_2027_r3_03', order: 3, dayGroup: 'today',
+                dateLabel: 'Heute · Sonntag, 27. Dez. (Nachmittag)', round: '3. Runde', time: '16:45 Uhr',
+                player1: { name: 'Jonny Clayton', country: 'WAL' },
+                player2: { name: 'Niels Zonneveld', country: 'NED' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_04': {
+                id: 'm_2027_r3_04', order: 4, dayGroup: 'today',
+                dateLabel: 'Heute · Sonntag, 27. Dez. (Abend-Session)', round: '3. Runde', time: '20:15 Uhr',
+                player1: { name: 'Martin Schindler', country: 'GER' },
+                player2: { name: 'Ryan Searle', country: 'ENG' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_05': {
+                id: 'm_2027_r3_05', order: 5, dayGroup: 'today',
+                dateLabel: 'Heute · Sonntag, 27. Dez. (Abend-Session)', round: '3. Runde', time: '21:45 Uhr',
+                player1: { name: 'Damon Heta', country: 'AUS' },
+                player2: { name: 'Rob Cross', country: 'ENG' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_06': {
+                id: 'm_2027_r3_06', order: 6, dayGroup: 'today',
+                dateLabel: 'Heute · Sonntag, 27. Dez. (Abend-Session)', round: '3. Runde', time: '23:15 Uhr',
+                player1: { name: 'Luke Littler', country: 'ENG' },
+                player2: { name: 'Mensur Suljovic', country: 'AUT' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_07': {
+                id: 'm_2027_r3_07', order: 7, dayGroup: 'tomorrow',
+                dateLabel: 'Morgen · Montag, 28. Dez.', round: '3. Runde', time: '13:45 Uhr',
+                player1: { name: 'Stephen Bunting', country: 'ENG' },
+                player2: { name: 'James Hurrell', country: 'ENG' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_08': {
+                id: 'm_2027_r3_08', order: 8, dayGroup: 'tomorrow',
+                dateLabel: 'Morgen · Montag, 28. Dez.', round: '3. Runde', time: '15:15 Uhr',
+                player1: { name: 'Luke Humphries', country: 'ENG' },
+                player2: { name: 'Gabriel Clemens', country: 'GER' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_09': {
+                id: 'm_2027_r3_09', order: 9, dayGroup: 'tomorrow',
+                dateLabel: 'Morgen · Montag, 28. Dez.', round: '3. Runde', time: '16:45 Uhr',
+                player1: { name: 'Michael van Gerwen', country: 'NED' },
+                player2: { name: 'Arno Merk', country: 'GER' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_10': {
+                id: 'm_2027_r3_10', order: 10, dayGroup: 'tomorrow',
+                dateLabel: 'Morgen · Montag, 28. Dez.', round: '3. Runde', time: '20:15 Uhr',
+                player1: { name: 'Gary Anderson', country: 'SCO' },
+                player2: { name: 'Jermaine Wattimena', country: 'NED' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_11': {
+                id: 'm_2027_r3_11', order: 11, dayGroup: 'tomorrow',
+                dateLabel: 'Morgen · Montag, 28. Dez.', round: '3. Runde', time: '21:45 Uhr',
+                player1: { name: 'Gian van Veen', country: 'NED' },
+                player2: { name: 'Madars Razma', country: 'LAT' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_12': {
+                id: 'm_2027_r3_12', order: 12, dayGroup: 'tuesday',
+                dateLabel: 'Dienstag, 29. Dez.', round: '3. Runde', time: '13:45 Uhr',
+                player1: { name: 'Justin Hood', country: 'ENG' },
+                player2: { name: 'Ryan Meikle', country: 'ENG' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_13': {
+                id: 'm_2027_r3_13', order: 13, dayGroup: 'tuesday',
+                dateLabel: 'Dienstag, 29. Dez.', round: '3. Runde', time: '15:15 Uhr',
+                player1: { name: 'Ricky Evans', country: 'ENG' },
+                player2: { name: 'Charlie Manby', country: 'ENG' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_14': {
+                id: 'm_2027_r3_14', order: 14, dayGroup: 'tuesday',
+                dateLabel: 'Dienstag, 29. Dez.', round: '3. Runde', time: '16:45 Uhr',
+                player1: { name: 'Nathan Aspinall', country: 'ENG' },
+                player2: { name: 'Kevin Doets', country: 'NED' },
+                status: 'upcoming', winner: null, score: ''
+            },
+            'm_2027_r3_15': {
+                id: 'm_2027_r3_15', order: 15, dayGroup: 'tuesday',
+                dateLabel: 'Dienstag, 29. Dez.', round: '3. Runde', time: '20:15 Uhr',
+                player1: { name: 'Josh Rock', country: 'NIR' },
+                player2: { name: 'Callan Rydz', country: 'ENG' },
+                status: 'upcoming', winner: null, score: ''
+            }
+        };
+
+        // --- 5. FIREBASE REST API KOMMUNIKATION ---
+        function setConnectionState(state, errorText = '') {
+            const dot = document.getElementById('sync-status-dot');
+            const txt = document.getElementById('sync-status-text');
+            const errBanner = document.getElementById('db-error-banner');
+            const errMsg = document.getElementById('db-error-msg');
+
+            if (state === 'connected') {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 flex-shrink-0 transition-colors';
+                dot.title = 'Live verbunden mit Firebase';
+                txt.textContent = 'Live verbunden';
+                txt.className = 'hidden sm:inline-block text-[11px] font-medium text-emerald-700';
+                errBanner.classList.add('hidden');
+            } else if (state === 'connecting') {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 flex-shrink-0 transition-colors';
+                txt.textContent = 'Verbinde...';
+                txt.className = 'hidden sm:inline-block text-[11px] font-medium text-slate-400';
+            } else if (state === 'error') {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 flex-shrink-0 transition-colors';
+                dot.title = 'Verbindungsfehler';
+                txt.textContent = 'Offline / Fehler';
+                txt.className = 'hidden sm:inline-block text-[11px] font-medium text-rose-600';
+                if (errorText) {
+                    errMsg.innerHTML = errorText;
+                    errBanner.classList.remove('hidden');
+                }
+            }
+        }
+
+        async function fetchRoomData() {
+            // Wenn gerade aktiv geschrieben wird, Polling-Überschreibung kurz pausieren
+            if (pendingWrites > 0) return;
+
+            const url = `${FIREBASE_DB_URL}/rooms/${encodeURIComponent(currentRoom)}.json`;
+            try {
+                const response = await fetch(url, { cache: 'no-store' });
+                if (!response.ok) {
+                    if (response.status === 401 || response.status === 403) {
+                        setConnectionState(
+                            'error',
+                            'Zugriff verweigert (HTTP ' + response.status + '). Öffne deine Firebase Realtime Database → <strong>Regeln</strong> und setze <code>".read": true, ".write": true</code>.'
+                        );
+                    } else {
+                        setConnectionState('error', `Datenbank-Fehler (HTTP ${response.status}).`);
+                    }
+                    return;
+                }
+
+                const data = await response.json();
+
+                // Wenn der Raum noch leer ist, initialisieren wir ihn mit dem WM-Spielplan
+                if (data === null || !data.matches) {
+                    const initialPayload = {
+                        createdAt: Date.now(),
+                        matches: INITIAL_MATCHES_2027,
+                        votes: data && data.votes ? data.votes : {}
+                    };
+                    await putFirebasePath(`/rooms/${encodeURIComponent(currentRoom)}.json`, initialPayload);
+                    roomMatchesMap = initialPayload.matches;
+                    roomVotesMap = initialPayload.votes;
+                } else {
+                    if (pendingWrites === 0) {
+                        roomMatchesMap = data.matches || {};
+                        roomVotesMap = data.votes || {};
+                    }
+                }
+
+                setConnectionState('connected');
+
+                if (!isInitialLoadDone) {
+                    isInitialLoadDone = true;
+                    document.getElementById('matches-loading').classList.add('hidden');
+                    document.getElementById('matches-container').classList.remove('hidden');
+                }
+                renderAllViews();
+            } catch (err) {
+                console.error('Firebase Fetch Error:', err);
+                setConnectionState('error', 'Netzwerkfehler beim Verbinden mit Firebase.');
+            }
+        }
+
+        async function putFirebasePath(path, bodyObj) {
+            pendingWrites++;
+            try {
+                const res = await fetch(`${FIREBASE_DB_URL}${path}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(bodyObj)
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                setConnectionState('connected');
+            } catch (err) {
+                console.error('Firebase PUT Error:', err);
+                showToast('Speichern fehlgeschlagen.');
+            } finally {
+                pendingWrites = Math.max(0, pendingWrites - 1);
+            }
+        }
+
+        async function deleteFirebasePath(path) {
+            pendingWrites++;
+            try {
+                const res = await fetch(`${FIREBASE_DB_URL}${path}`, {
+                    method: 'DELETE'
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                setConnectionState('connected');
+            } catch (err) {
+                console.error('Firebase DELETE Error:', err);
+                showToast('Löschen fehlgeschlagen.');
+            } finally {
+                pendingWrites = Math.max(0, pendingWrites - 1);
+            }
+        }
+
+        function startPollingForRoom(roomSlug) {
+            if (pollTimer) clearInterval(pollTimer);
+            currentRoom = roomSlug;
+            isInitialLoadDone = false;
+            document.getElementById('current-room-label').textContent = roomSlug;
+            document.getElementById('matches-loading').classList.remove('hidden');
+            document.getElementById('matches-container').classList.add('hidden');
+            setConnectionState('connecting');
+
+            fetchRoomData();
+            pollTimer = setInterval(fetchRoomData, POLL_INTERVAL_MS);
+        }
+
+        // --- 6. INTERAKTIONEN: FAVORIT WÄHLEN, MATCH HINZUFÜGEN & ERGEBNIS ---
+        window.castVote = async function(matchId, choice) {
+            if (!userProfile.name || userProfile.name.trim() === '') {
+                openNameModal();
+                return;
+            }
+
+            if (!roomVotesMap[matchId]) {
+                roomVotesMap[matchId] = {};
+            }
+
+            const existingVote = roomVotesMap[matchId][userProfile.userId];
+            const votePath = `/rooms/${encodeURIComponent(currentRoom)}/votes/${encodeURIComponent(matchId)}/${encodeURIComponent(userProfile.userId)}.json`;
+
+            // Optimistisches UI-Update
+            if (existingVote && existingVote.pick === choice) {
+                delete roomVotesMap[matchId][userProfile.userId];
+                renderAllViews();
+                await deleteFirebasePath(votePath);
+            } else {
+                const newVote = {
+                    name: userProfile.name.trim(),
+                    color: userProfile.color,
+                    pick: choice,
+                    updatedAt: Date.now()
+                };
+                roomVotesMap[matchId][userProfile.userId] = newVote;
+                renderAllViews();
+                await putFirebasePath(votePath, newVote);
+            }
+        };
+
+        window.handleAddMatchSubmit = async function(e) {
+            e.preventDefault();
+            const round = document.getElementById('new-match-round').value;
+            const time = document.getElementById('new-match-time').value.trim();
+            const p1Name = document.getElementById('new-p1-name').value.trim();
+            const p1Country = document.getElementById('new-p1-country').value;
+            const p2Name = document.getElementById('new-p2-name').value.trim();
+            const p2Country = document.getElementById('new-p2-country').value;
+
+            if (!p1Name || !p2Name || !time) return;
+
+            const newId = 'm_custom_' + Date.now();
+            const existingOrders = Object.values(roomMatchesMap).map(m => m.order || 50);
+            const nextOrder = existingOrders.length > 0 ? Math.max(...existingOrders) + 1 : 20;
+
+            const newMatch = {
+                id: newId,
+                order: nextOrder,
+                dayGroup: 'later',
+                dateLabel: round,
+                round: round,
+                time: time,
+                player1: { name: p1Name, country: p1Country },
+                player2: { name: p2Name, country: p2Country },
+                status: 'upcoming',
+                winner: null,
+                score: ''
+            };
+
+            closeModal('add-match-modal');
+            e.target.reset();
+
+            roomMatchesMap[newId] = newMatch;
+            renderAllViews();
+
+            await putFirebasePath(`/rooms/${encodeURIComponent(currentRoom)}/matches/${encodeURIComponent(newId)}.json`, newMatch);
+            showToast('Match hinzugefügt.');
+        };
+
+        window.deleteCustomMatch = async function(matchId) {
+            delete roomMatchesMap[matchId];
+            delete roomVotesMap[matchId];
+            renderAllViews();
+
+            await deleteFirebasePath(`/rooms/${encodeURIComponent(currentRoom)}/matches/${encodeURIComponent(matchId)}.json`);
+            await deleteFirebasePath(`/rooms/${encodeURIComponent(currentRoom)}/votes/${encodeURIComponent(matchId)}.json`);
+            showToast('Match entfernt.');
+        };
+
+        window.openFinishModal = function(matchId) {
+            const match = roomMatchesMap[matchId];
+            if (!match) return;
+
+            document.getElementById('finish-match-id').value = match.id;
+            document.getElementById('finish-match-subtitle').textContent = `${match.player1.name} vs. ${match.player2.name}`;
+            document.getElementById('finish-p1-label').textContent = match.player1.name;
+            document.getElementById('finish-p2-label').textContent = match.player2.name;
+            document.getElementById('finish-score-input').value = match.score || '';
+
+            const reopenBtn = document.getElementById('reopen-match-btn');
+            if (match.status === 'finished') {
+                reopenBtn.classList.remove('hidden');
+            } else {
+                reopenBtn.classList.add('hidden');
+            }
+
+            openModal('finish-match-modal');
+        };
+
+        window.confirmMatchResult = async function(winnerKey) {
+            const matchId = document.getElementById('finish-match-id').value;
+            const score = document.getElementById('finish-score-input').value.trim();
+            const match = roomMatchesMap[matchId];
+            if (!match) return;
+
+            closeModal('finish-match-modal');
+
+            const updatedMatch = {
+                ...match,
+                status: 'finished',
+                winner: winnerKey,
+                score: score
+            };
+            roomMatchesMap[matchId] = updatedMatch;
+            renderAllViews();
+
+            await putFirebasePath(`/rooms/${encodeURIComponent(currentRoom)}/matches/${encodeURIComponent(matchId)}.json`, updatedMatch);
+            showToast('Sieger gespeichert.');
+        };
+
+        window.reopenMatch = async function() {
+            const matchId = document.getElementById('finish-match-id').value;
+            const match = roomMatchesMap[matchId];
+            if (!match) return;
+
+            closeModal('finish-match-modal');
+
+            const updatedMatch = {
+                ...match,
+                status: 'upcoming',
+                winner: null,
+                score: ''
+            };
+            roomMatchesMap[matchId] = updatedMatch;
+            renderAllViews();
+
+            await putFirebasePath(`/rooms/${encodeURIComponent(currentRoom)}/matches/${encodeURIComponent(matchId)}.json`, updatedMatch);
+            showToast('Match wieder geöffnet.');
+        };
+
+        // --- 7. PROFIL, RAUM & TEILEN ---
+        function updateUserUI() {
+            const banner = document.getElementById('onboarding-banner');
+            const nameDisplay = document.getElementById('user-name-display');
+            const userDot = document.getElementById('user-dot');
+
+            if (userProfile.name && userProfile.name.trim() !== '') {
+                banner.classList.add('hidden');
+                nameDisplay.textContent = userProfile.name;
+                userDot.style.backgroundColor = userProfile.color;
+            } else {
+                banner.classList.remove('hidden');
+                nameDisplay.textContent = 'Name wählen';
+                userDot.style.backgroundColor = '#94A3B8';
+            }
+        }
+
+        async function syncProfileAcrossExistingVotes() {
+            if (!userProfile.name) return;
+            for (const [matchId, votesByUser] of Object.entries(roomVotesMap)) {
+                if (votesByUser && votesByUser[userProfile.userId]) {
+                    const existing = votesByUser[userProfile.userId];
+                    if (existing.name !== userProfile.name || existing.color !== userProfile.color) {
+                        const updatedVote = {
+                            ...existing,
+                            name: userProfile.name,
+                            color: userProfile.color,
+                            updatedAt: Date.now()
+                        };
+                        roomVotesMap[matchId][userProfile.userId] = updatedVote;
+                        await putFirebasePath(
+                            `/rooms/${encodeURIComponent(currentRoom)}/votes/${encodeURIComponent(matchId)}/${encodeURIComponent(userProfile.userId)}.json`,
+                            updatedVote
+                        );
+                    }
+                }
+            }
+        }
+
+        window.handleInlineNameSubmit = async function(e) {
+            e.preventDefault();
+            const val = document.getElementById('inline-name-input').value.trim();
+            if (!val) return;
+            userProfile.name = val;
+            saveUserProfile(userProfile);
+            updateUserUI();
+            renderAllViews();
+            showToast(`Gespeichert als ${val}.`);
+            await syncProfileAcrossExistingVotes();
+        };
+
+        window.handleModalNameSubmit = async function(e) {
+            e.preventDefault();
+            const val = document.getElementById('modal-name-input').value.trim();
+            if (!val) return;
+            userProfile.name = val;
+            saveUserProfile(userProfile);
+            updateUserUI();
+            renderAllViews();
+            closeModal('name-modal');
+            showToast(`Profil gespeichert: ${val}`);
+            await syncProfileAcrossExistingVotes();
+        };
+
+        function renderColorPicker() {
+            const row = document.getElementById('color-picker-row');
+            row.innerHTML = BADGE_COLORS.map(c => `
+                <button type="button" onclick="selectBadgeColor('${c.bg}')"
+                    class="w-7 h-7 rounded-full transition flex items-center justify-center border-2 ${userProfile.color === c.bg ? 'border-slate-900 scale-110' : 'border-transparent'} cursor-pointer"
+                    style="background-color: ${c.bg};" title="${c.label}">
+                </button>
+            `).join('');
+        }
+
+        window.selectBadgeColor = function(hex) {
+            userProfile.color = hex;
+            saveUserProfile(userProfile);
+            renderColorPicker();
+        };
+
+        window.switchRoom = function(roomName) {
+            const clean = sanitizeRoomSlug(roomName);
+            try {
+                const newUrl = `${window.location.pathname}?room=${encodeURIComponent(clean)}`;
+                window.history.replaceState({}, '', newUrl);
+            } catch (e) {}
+            closeModal('room-modal');
+            startPollingForRoom(clean);
+            showToast(`Raum gewechselt: ${clean}`);
+        };
+
+        window.handleCustomRoomSubmit = function(e) {
+            e.preventDefault();
+            const val = document.getElementById('custom-room-input').value;
+            if (!val.trim()) return;
+            switchRoom(val);
+        };
+
+        window.openShareModal = function() {
+            const cleanUrl = buildCleanShareUrl(currentRoom);
+            document.getElementById('share-url-input').value = cleanUrl;
+            document.getElementById('share-room-name-text').textContent = currentRoom;
+
+            const waText = encodeURIComponent(`🎯 Komm in unsere Darts-WM Favoriten-Runde (${currentRoom}) und setz deine Tipps:\n${cleanUrl}`);
+            document.getElementById('whatsapp-share-link').href = `https://wa.me/?text=${waText}`;
+
+            openModal('share-modal');
+        };
+
+        window.copyShareUrl = function() {
+            const input = document.getElementById('share-url-input');
+            const val = input.value;
+
+            const fallbackCopy = () => {
+                input.select();
+                input.setSelectionRange(0, 99999);
+                try {
+                    document.execCommand('copy');
+                    showToast('Link in die Zwischenablage kopiert!');
+                } catch (err) {
+                    showToast('Bitte Link markieren und kopieren.');
+                }
+            };
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(val)
+                    .then(() => showToast('Link in die Zwischenablage kopiert!'))
+                    .catch(fallbackCopy);
+            } else {
+                fallbackCopy();
+            }
+        };
+
+        // --- 8. RENDERING: SPIELE & ÜBERSICHT ---
+        function getSortedMatchesArray() {
+            return Object.values(roomMatchesMap).sort((a, b) => (a.order || 50) - (b.order || 50));
+        }
+
+        function getAllUniqueParticipants() {
+            const map = new Map();
+            if (userProfile.name) {
+                map.set(userProfile.userId, {
+                    userId: userProfile.userId,
+                    name: userProfile.name,
+                    color: userProfile.color
+                });
+            }
+            Object.values(roomVotesMap).forEach(votesForMatch => {
+                if (!votesForMatch) return;
+                Object.entries(votesForMatch).forEach(([uid, v]) => {
+                    if (v && v.name) {
+                        map.set(uid, {
+                            userId: uid,
+                            name: v.name,
+                            color: v.color || '#059669'
+                        });
+                    }
+                });
+            });
+            return Array.from(map.values());
+        }
+
+        function renderAllViews() {
+            renderMatches();
+            renderMatrix();
+        }
+
+        function renderMatches() {
+            const container = document.getElementById('matches-container');
+            const sortedMatches = getSortedMatchesArray();
+
+            const filtered = sortedMatches.filter(m => {
+                if (activeDayFilter === 'all') return true;
+                if (activeDayFilter === 'finished') return m.status === 'finished';
+                return m.dayGroup === activeDayFilter;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white border border-slate-200 rounded-2xl p-8 text-center">
+                        <p class="text-sm font-medium text-slate-700">Keine Spiele in dieser Ansicht.</p>
+                        <p class="text-xs text-slate-400 mt-1">Wähle einen anderen Filter oder füge oben ein neues Match hinzu.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const groups = [];
+            const groupMap = new Map();
+
+            filtered.forEach(m => {
+                const title = m.dateLabel || m.round || 'Spiele';
+                if (!groupMap.has(title)) {
+                    const g = { title, matches: [] };
+                    groupMap.set(title, g);
+                    groups.push(g);
+                }
+                groupMap.get(title).matches.push(m);
+            });
+
+            container.innerHTML = groups.map(group => `
+                <div class="space-y-3">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 px-1">
+                        ${escapeHtml(group.title)}
+                    </h2>
+                    <div class="space-y-3">
+                        ${group.matches.map(m => renderMatchCard(m)).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderMatchCard(m) {
+            const votesObj = roomVotesMap[m.id] || {};
+            const p1Voters = [];
+            const p2Voters = [];
+
+            Object.entries(votesObj).forEach(([uid, v]) => {
+                if (!v || !v.name) return;
+                if (v.pick === 'p1') p1Voters.push({ uid, ...v });
+                if (v.pick === 'p2') p2Voters.push({ uid, ...v });
+            });
+
+            const totalVotes = p1Voters.length + p2Voters.length;
+            const p1Pct = totalVotes > 0 ? Math.round((p1Voters.length / totalVotes) * 100) : 0;
+            const p2Pct = totalVotes > 0 ? 100 - p1Pct : 0;
+
+            const myPick = votesObj[userProfile.userId]?.pick || null;
+            const isFinished = m.status === 'finished';
+            const isCustom = m.id.startsWith('m_custom_');
+
+            const p1 = m.player1 || { name: 'Spieler 1', country: '' };
+            const p2 = m.player2 || { name: 'Spieler 2', country: '' };
+            const flag1 = COUNTRY_FLAGS[p1.country] || '';
+            const flag2 = COUNTRY_FLAGS[p2.country] || '';
+
+            return `
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs transition">
+                    <!-- Kopfzeile -->
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="font-medium text-slate-600">${escapeHtml(m.round)}</span>
+                            <span>·</span>
+                            <span>${escapeHtml(m.time)}</span>
+                            ${isFinished && m.score ? `<span class="text-slate-800 font-semibold">· ${escapeHtml(m.score)}</span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <button onclick="openFinishModal('${m.id}')" class="text-slate-400 hover:text-slate-700 transition cursor-pointer">
+                                ${isFinished ? 'Ergebnis ändern' : 'Sieger eintragen'}
+                            </button>
+                            ${isCustom ? `<button onclick="deleteCustomMatch('${m.id}')" class="text-slate-400 hover:text-rose-600 cursor-pointer" title="Match löschen">✕</button>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Spieler-Auswahl (2 Karten nebeneinander) -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <!-- Spieler 1 -->
+                        <button type="button" onclick="castVote('${m.id}', 'p1')"
+                            class="flex flex-col justify-between p-3 rounded-xl border text-left transition cursor-pointer
+                            ${myPick === 'p1'
+                                ? 'bg-emerald-50/75 border-emerald-600 ring-1 ring-emerald-600'
+                                : 'bg-slate-50/60 border-slate-200 hover:border-slate-300 hover:bg-slate-50'}">
+                            <div class="flex items-center justify-between w-full mb-1.5">
+                                <span class="text-sm leading-none">${flag1}</span>
+                                <div class="flex items-center gap-1.5">
+                                    ${isFinished && m.winner === 'p1' ? '<span class="text-[10px] font-semibold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">Sieger</span>' : ''}
+                                    ${myPick === 'p1' ? '<span class="w-4 h-4 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center font-bold">✓</span>' : ''}
+                                </div>
+                            </div>
+                            <div class="font-semibold text-sm text-slate-900 leading-snug">
+                                ${escapeHtml(p1.name)}
+                            </div>
+                        </button>
+
+                        <!-- Spieler 2 -->
+                        <button type="button" onclick="castVote('${m.id}', 'p2')"
+                            class="flex flex-col justify-between p-3 rounded-xl border text-right transition cursor-pointer
+                            ${myPick === 'p2'
+                                ? 'bg-emerald-50/75 border-emerald-600 ring-1 ring-emerald-600'
+                                : 'bg-slate-50/60 border-slate-200 hover:border-slate-300 hover:bg-slate-50'}">
+                            <div class="flex items-center justify-between w-full mb-1.5">
+                                <div class="flex items-center gap-1.5">
+                                    ${myPick === 'p2' ? '<span class="w-4 h-4 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center font-bold">✓</span>' : ''}
+                                    ${isFinished && m.winner === 'p2' ? '<span class="text-[10px] font-semibold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">Sieger</span>' : ''}
+                                </div>
+                                <span class="text-sm leading-none">${flag2}</span>
+                            </div>
+                            <div class="font-semibold text-sm text-slate-900 leading-snug">
+                                ${escapeHtml(p2.name)}
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- Prozentbalken + Namens-Pills sobald Stimmen abgegeben wurden -->
+                    ${totalVotes > 0 ? `
+                        <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-2.5">
+                            <!-- Dezenter Prozentbalken -->
+                            <div class="space-y-1">
+                                <div class="flex justify-between text-[11px] font-medium text-slate-500">
+                                    <span>${p1Pct}% (${p1Voters.length})</span>
+                                    <span>(${p2Voters.length}) ${p2Pct}%</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden flex">
+                                    <div class="h-full bg-emerald-500 transition-all duration-300" style="width: ${p1Pct}%"></div>
+                                    <div class="h-full bg-slate-400 transition-all duration-300" style="width: ${p2Pct}%"></div>
+                                </div>
+                            </div>
+
+                            <!-- Wer hat wen gewählt? -->
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div class="flex flex-wrap gap-1 items-start">
+                                    ${p1Voters.map(v => renderVoterPill(v)).join('')}
+                                </div>
+                                <div class="flex flex-wrap gap-1 justify-end items-start">
+                                    ${p2Voters.map(v => renderVoterPill(v)).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function renderVoterPill(voter) {
+            const isMe = voter.uid === userProfile.userId;
+            return `
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${isMe ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">
+                    <span class="w-1.5 h-1.5 rounded-full flex-shrink-0" style="background-color: ${voter.color || '#059669'};"></span>
+                    <span>${escapeHtml(voter.name)}</span>
+                </span>
+            `;
+        }
+
+        function renderMatrix() {
+            const wrapper = document.getElementById('matrix-table-wrapper');
+            const hideFinished = document.getElementById('matrix-hide-finished').checked;
+            const participants = getAllUniqueParticipants();
+            const sortedMatches = getSortedMatchesArray();
+            const matchesToShow = sortedMatches.filter(m => !hideFinished || m.status !== 'finished');
+
+            if (participants.length === 0) {
+                wrapper.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Noch keine Tipps vorhanden.</div>`;
+                return;
+            }
+
+            wrapper.innerHTML = `
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                            <th class="p-3 font-semibold sticky left-0 bg-slate-50 z-10 min-w-[175px]">Match</th>
+                            ${participants.map(p => `
+                                <th class="p-3 font-semibold text-center min-w-[105px]">
+                                    <span class="inline-flex items-center gap-1.5 text-slate-800">
+                                        <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color: ${p.color};"></span>
+                                        ${escapeHtml(p.name)}
+                                    </span>
+                                </th>
+                            `).join('')}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        ${matchesToShow.map(m => {
+                            const votesObj = roomVotesMap[m.id] || {};
+                            return `
+                                <tr class="hover:bg-slate-50/70">
+                                    <td class="p-3 sticky left-0 bg-white z-10 border-r border-slate-100">
+                                        <div class="text-[10px] text-slate-400">${escapeHtml(m.round)} · ${escapeHtml(m.time)}</div>
+                                        <div class="font-medium text-slate-900 mt-0.5">
+                                            ${escapeHtml(m.player1.name)} <span class="text-slate-400 font-normal">vs.</span> ${escapeHtml(m.player2.name)}
+                                        </div>
+                                    </td>
+                                    ${participants.map(p => {
+                                        const vote = votesObj[p.userId];
+                                        if (!vote) return `<td class="p-3 text-center text-slate-300">—</td>`;
+                                        const pickedName = vote.pick === 'p1' ? m.player1.name : m.player2.name;
+                                        const isWon = m.status === 'finished' && m.winner === vote.pick;
+                                        const isLost = m.status === 'finished' && m.winner && m.winner !== vote.pick;
+
+                                        return `
+                                            <td class="p-3 text-center">
+                                                <span class="inline-block px-2 py-0.5 rounded-md font-medium
+                                                    ${isWon ? 'bg-emerald-50 text-emerald-700' :
+                                                      isLost ? 'text-slate-400 line-through' :
+                                                      'bg-slate-100 text-slate-800'}">
+                                                    ${escapeHtml(pickedName)}
+                                                </span>
+                                            </td>
+                                        `;
+                                    }).join('')}
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        // --- 9. NAVIGATION, MODALS & HILFSFUNKTIONEN ---
+        window.switchMainTab = function(tabName) {
+            ['matches', 'matrix'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const view = document.getElementById(`view-${t}`);
+                if (t === tabName) {
+                    btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition cursor-pointer';
+                    view.classList.remove('hidden');
+                } else {
+                    btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+                    view.classList.add('hidden');
+                }
+            });
+        };
+
+        window.setDayFilter = function(filter) {
+            activeDayFilter = filter;
+            document.querySelectorAll('.filter-pill').forEach(btn => {
+                if (btn.dataset.filter === filter) {
+                    btn.className = 'filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white transition whitespace-nowrap cursor-pointer';
+                } else {
+                    btn.className = 'filter-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:border-slate-300 transition whitespace-nowrap cursor-pointer';
+                }
+            });
+            renderMatches();
+        };
+
+        window.openModal = function(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        };
+
+        window.closeModal = function(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        };
+
+        window.openNameModal = function() {
+            document.getElementById('modal-name-input').value = userProfile.name || '';
+            renderColorPicker();
+            openModal('name-modal');
+        };
+
+        window.openRoomModal = function() {
+            document.getElementById('custom-room-input').value = '';
+            openModal('room-modal');
+        };
+
+        window.openAddMatchModal = function() {
+            openModal('add-match-modal');
+        };
+
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'pointer-events-auto px-4 py-2.5 rounded-xl bg-slate-900 text-white shadow-lg text-xs font-medium transition-all duration-200 opacity-0 translate-y-2';
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', 'translate-y-2');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 250);
+            }, 2600);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // App-Start
+        window.addEventListener('DOMContentLoaded', () => {
+            updateUserUI();
+            renderColorPicker();
+            startPollingForRoom(currentRoom);
+        });
+    </script>
+</body>
+</html>
