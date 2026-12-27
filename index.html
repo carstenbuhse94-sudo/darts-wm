@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Darts-WM Favoriten</title>
+<title>Buhse Kurz WM</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -38,7 +38,8 @@ td,th{text-align:left;padding:8px;border-bottom:1px solid #443c80}
 </head>
 <body>
 <main>
-<h1>Darts-WM Favoriten</h1>
+<h1>Buhse Kurz WM</h1>
+<p class="muted">Viel Ahnung, wenig Treffer. Hier wird getippt, als hätte man selbst schon mal die Triple 20 getroffen.</p>
 <div class="row">
   <input id="name" placeholder="Dein Name" maxlength="22">
   <span id="colors"></span>
@@ -55,6 +56,17 @@ td,th{text-align:left;padding:8px;border-bottom:1px solid #443c80}
 <script>
 const DB_URL = "https://darts-wm-d1a87-default-rtdb.europe-west1.firebasedatabase.app";
 const COLORS = ["#2dd4bf","#60a5fa","#fbbf24","#f87171","#a78bfa","#f472b6"];
+// 3. Runde laut Spielplan, deutsche Zeit (Beginn der Session)
+const PLAN = {};
+[["So 27.12. ab 13:30","Adam Gawlas|Jermaine Wattimena","Cor Dekker|Kevin Doets","Callan Rydz|Rob Cross"],
+ ["So 27.12. ab 20:00","Martin Schindler|Krzysztof Ratajski","Beau Greaves|Jack Drayton","Luke Littler|Scott Williams"],
+ ["Mo 28.12. ab 13:30","Alan Soutar|Niko Springer","Archie Self|Andrew Gilding","Justin Hood|Gary Anderson"],
+ ["Mo 28.12. ab 20:00","Ross Smith|Niels Zonneveld","Luke Humphries|Ritchie Edhouse","Gian van Veen|Daryl Gurney"],
+ ["Di 29.12. ab 13:30","Cam Crabtree|Man Lok Leung","Max Hopp|Dave Chisnall","Stephen Bunting|Raymond van Barneveld"],
+ ["Di 29.12. ab 20:00","Michael van Gerwen|Ryan Joyce"]]
+.flatMap(([time,...games]) => games.map(g => [time, ...g.split("|")]))
+.forEach(([time,p1,p2],i) => PLAN["w"+(i+1)] = {round:"3. Runde", time, p1, p2, order:i+1});
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const clean = s => String(s || "").toLowerCase().replace(/[^a-z0-9_-]/g,"").slice(0,32) || "ally-pally-crew";
@@ -95,9 +107,9 @@ async function change(path, method, body) {
   await sync();
 }
 
-const matches = () => Object.entries(data.matches).map(([id,m]) => ({...m, id,
-    p1: m.p1 || m.player1?.name, p2: m.p2 || m.player2?.name,
-    time: [m.dateLabel, m.time].filter(Boolean).join(", ")}))
+// Spielplan plus selbst angelegte Matches; alte Testeinträge werden ignoriert
+const matches = () => [...new Set([...Object.keys(PLAN), ...Object.keys(data.matches).filter(id => /^m_\d+$/.test(id))])]
+  .map(id => ({...PLAN[id], ...data.matches[id], id}))
   .filter(m => m.p1 && m.p2).sort((a,b) => a.order - b.order);
 const votes = id => Object.entries(data.votes[id] || {}).map(([key,v]) =>
   typeof v === "string" ? {key, name:key, pick:v} : {key, ...v});
@@ -111,14 +123,14 @@ function card(m) {
     const mine = list.some(isMe);
     return `<button class="player ${mine?"on":""} ${m.winner===p?"won":""}" data-vote="${p}" data-id="${esc(m.id)}">
       <b>${esc(m[p])}</b> <small>${pct}%</small><div class="bar"><i style="width:${pct}%"></i></div>
-      ${list.map(v => `<span class="chip" style="color:${esc(v.color)}">● ${esc(v.name)}</span>`).join("") || "<small>Noch keine Tipps</small>"}
+      ${list.map(v => `<span class="chip" style="color:${esc(v.color)}">● ${esc(v.name)}</span>`).join("") || "<small>Noch traut sich keiner</small>"}
     </button>`;
   };
   const win = (p,label) => `<button data-win="${p}" data-id="${esc(m.id)}">${esc(label)}</button>`;
   return `<div class="card"><small>${esc(m.round)}, ${esc(m.time)}</small>
     <div class="players">${player("p1")}${player("p2")}</div>
-    <div class="row"><small>Sieger eintragen:</small>${win("p1",m.p1)}${win("p2",m.p2)}${m.winner?win("","Zurücksetzen"):""}
-    <button data-del="${esc(m.id)}">Löschen</button></div></div>`;
+    <div class="row"><small>Wer hat gewonnen?</small>${win("p1",m.p1)}${win("p2",m.p2)}${m.winner?win("","Zurücksetzen"):""}
+    ${PLAN[m.id] ? "" : `<button data-del="${esc(m.id)}">Löschen</button>`}</div></div>`;
 }
 
 function ranking() {
@@ -134,7 +146,7 @@ function ranking() {
     }
   }
   const rows = Object.values(people).sort((a,b) => b.points - a.points || b.hits - a.hits);
-  return `<div class="card"><small>1 Punkt pro Treffer, 2 Punkte für richtige Außenseitertipps.</small>
+  return `<div class="card"><small>1 Punkt pro Treffer, 2 für mutige Außenseitertipps. Der Letzte holt die nächste Runde.</small>
     <table><tr><th>Platz</th><th>Name</th><th>Punkte</th><th>Treffer</th><th>Tipps</th></tr>
     ${rows.map((r,i) => `<tr><td>${r.points && ["🥇","🥈","🥉"][i] || i+1}</td><td>${esc(r.name)}</td><td><b>${r.points}</b></td><td>${r.hits}</td><td>${r.tips}</td></tr>`).join("")}
     </table></div>`;
@@ -171,7 +183,7 @@ document.addEventListener("click", async e => {
   if (t) { tab = t; render(); }
   if (vote) {
     myName = $("name").value.trim();
-    if (!myName) { alert("Bitte zuerst deinen Namen eingeben."); return; }
+    if (!myName) { alert("Halt, Sportsfreund! Erst Namen eintragen, dann klugscheißen."); return; }
     save("darts_wm_name", myName);
     const mine = votes(id).find(isMe);
     const path = `/votes/${id}/${mine?.key || keyOf(myName)}`;
@@ -208,7 +220,7 @@ $("addBtn").onclick = () => {
 $("shareBtn").onclick = async () => {
   const url = `${location.origin}${location.pathname}?room=${room}`;
   try {
-    if (navigator.share) await navigator.share({title:"Darts-WM Favoriten", url});
+    if (navigator.share) await navigator.share({title:"Buhse Kurz WM", url});
     else { await navigator.clipboard.writeText(url); alert("Link kopiert!"); }
   } catch (e) {
     if (e.name !== "AbortError") prompt("Link kopieren:", url);
