@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Darts-WM Favoriten</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #14171a;
+      --muted: #5c6670;
+      --line: #e2e6ec;
+      --accent: #0f766e;
+      --accent-soft: #e6f4f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    h1 { font-size: 1.35rem; margin: 0; }
+    .sub { color: var(--muted); font-size: 0.9rem; }
+    .bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 12px; margin-bottom: 16px;
+    }
+    input, button {
+      font: inherit; border-radius: 8px; border: 1px solid var(--line); padding: 8px 12px;
+    }
+    input { background: #fff; color: var(--text); min-width: 150px; }
+    button { background: var(--card); color: var(--text); cursor: pointer; font-weight: 500; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button:hover { filter: brightness(0.97); }
+    .status { font-size: 0.85rem; color: var(--muted); margin-left: auto; }
+    .match {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    .match-top {
+      display: flex; justify-content: space-between; gap: 8px;
+      font-size: 0.85rem; color: var(--muted); margin-bottom: 10px;
+    }
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) { .choices { grid-template-columns: 1fr; } }
+    .pick {
+      text-align: left; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--line); background: #fafbfc;
+    }
+    .pick.active { border-color: var(--accent); background: var(--accent-soft); }
+    .pick-name { font-weight: 600; display: block; margin-bottom: 6px; }
+    .voters { display: flex; flex-wrap: wrap; gap: 5px; min-height: 22px; }
+    .tag {
+      font-size: 0.78rem; padding: 2px 8px; border-radius: 999px;
+      background: #eef2f6; color: #1f2933;
+    }
+    .add-box {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 14px; margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px;
+    }
+    .hint { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Darts-WM Favoriten</h1>
+        <div class="sub">Raum teilen, Favoriten waehlen, sofort sehen wer wen tippt</div>
+      </div>
+      <button id="shareBtn" class="primary" type="button">Link kopieren</button>
+    </header>
+
+    <div class="bar">
+      <input id="nameInput" placeholder="Dein Name" maxlength="24" />
+      <input id="roomInput" placeholder="Raum-Code" maxlength="32" />
+      <button id="joinBtn" type="button">Raum laden</button>
+      <span id="status" class="status">Verbinde...</span>
+    </div>
+
+    <div id="matches"></div>
+
+    <form id="addForm" class="add-box">
+      <input id="p1Input" placeholder="Spieler 1" required />
+      <input id="p2Input" placeholder="Spieler 2" required />
+      <input id="roundInput" placeholder="Runde (z. B. Achtelfinale)" />
+      <button type="submit" class="primary">Match hinzufuegen</button>
+    </form>
+
+    <div class="hint">
+      Datenbank: <code>darts-wm-d1a87-default-rtdb.europe-west1.firebasedatabase.app</code>
+    </div>
+  </div>
+
+  <script>
+    const DB_BASE = "https://darts-wm-d1a87-default-rtdb.europe-west1.firebasedatabase.app";
+    const DEFAULT_MATCHES = {
+      m1: { round: "WM-Runde", p1: "Luke Littler", p2: "Gegner A", order: 1 },
+      m2: { round: "WM-Runde", p1: "Martin Schindler", p2: "Gegner B", order: 2 }
+    };
+
+    const params = new URLSearchParams(location.search);
+    let room = (params.get("room") || localStorage.getItem("darts_room") || "ally-pally-crew")
+      .toLowerCase().replace(/[^a-z0-9-_]/g, "").slice(0, 32) || "ally-pally-crew";
+    let myName = (localStorage.getItem("darts_name") || "").trim();
+
+    const nameInput = document.getElementById("nameInput");
+    const roomInput = document.getElementById("roomInput");
+    const statusEl = document.getElementById("status");
+    const matchesEl = document.getElementById("matches");
+
+    nameInput.value = myName;
+    roomInput.value = room;
+
+    function roomUrl() {
+      const u = new URL(location.href);
+      u.searchParams.set("room", room);
+      return u.toString();
+    }
+
+    function setRoom(newRoom) {
+      room = (newRoom || "ally-pally-crew").toLowerCase().replace(/[^a-z0-9-_]/g, "").slice(0, 32) || "ally-pally-crew";
+      localStorage.setItem("darts_room", room);
+      roomInput.value = room;
+      history.replaceState(null, "", "?room=" + encodeURIComponent(room));
+      loadRoom();
+    }
+
+    async function api(path, method = "GET", body = null) {
+      const res = await fetch(`${DB_BASE}/rooms/${encodeURIComponent(room)}${path}.json`, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }
+
+    let state = { matches: {}, votes: {} };
+
+    function render() {
+      const matches = Object.entries(state.matches || {})
+        .sort((a, b) => (a[1].order || 999) - (b[1].order || 999));
+
+      matchesEl.innerHTML = matches.map(([id, m]) => {
+        const matchVotes = (state.votes && state.votes[id]) || {};
+        const voters1 = [];
+        const voters2 = [];
+        let myPick = null;
+
+        for (const [voter, pick] of Object.entries(matchVotes)) {
+          if (pick === "p1") voters1.push(voter);
+          if (pick === "p2") voters2.push(voter);
+          if (myName && voter.toLowerCase() === myName.toLowerCase()) myPick = pick;
+        }
+
+        const tags = (list) => list.map(v => `<span class="tag">${esc(v)}</span>`).join("");
+
+        return `
+          <div class="match">
+            <div class="match-top">
+              <span>${esc(m.round || "Match")}</span>
+              <span>${voters1.length + voters2.length} Tipps</span>
+            </div>
+            <div class="choices">
+              <button type="button" class="pick ${myPick === "p1" ? "active" : ""}" data-id="${id}" data-pick="p1">
+                <span class="pick-name">${esc(m.p1)} (${voters1.length})</span>
+                <div class="voters">${tags(voters1)}</div>
+              </button>
+              <button type="button" class="pick ${myPick === "p2" ? "active" : ""}" data-id="${id}" data-pick="p2">
+                <span class="pick-name">${esc(m.p2)} (${voters2.length})</span>
+                <div class="voters">${tags(voters2)}</div>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    async function loadRoom() {
+      statusEl.textContent = "Lade Raum " + room + "...";
+      try {
+        let data = await api("");
+        if (!data || !data.matches) {
+          await api("/matches", "PUT", DEFAULT_MATCHES);
+          data = await api("");
+        }
+        state = { matches: data.matches || {}, votes: data.votes || {} };
+        statusEl.textContent = "Live: " + room;
+        render();
+      } catch (e) {
+        statusEl.textContent = "DB-Fehler (Regeln pruefen)";
+      }
+    }
+
+    matchesEl.addEventListener("click", async (ev) => {
+      const btn = ev.target.closest(".pick");
+      if (!btn) return;
+      myName = nameInput.value.trim();
+      if (!myName) {
+        nameInput.focus();
+        statusEl.textContent = "Bitte zuerst Namen eingeben";
+        return;
+      }
+      localStorage.setItem("darts_name", myName);
+      const matchId = btn.dataset.id;
+      const pick = btn.dataset.pick;
+      const key = encodeURIComponent(myName.replace(/[.#$/[\]]/g, "_"));
+      try {
+        await api(`/votes/${matchId}/${key}`, "PUT", pick);
+        await loadRoom();
+      } catch {
+        statusEl.textContent = "Speichern fehlgeschlagen";
+      }
+    });
+
+    document.getElementById("addForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const p1 = document.getElementById("p1Input").value.trim();
+      const p2 = document.getElementById("p2Input").value.trim();
+      const round = document.getElementById("roundInput").value.trim() || "WM-Runde";
+      if (!p1 || !p2) return;
+      const id = "m_" + Date.now();
+      await api(`/matches/${id}`, "PUT", { p1, p2, round, order: Date.now() });
+      ev.target.reset();
+      await loadRoom();
+    });
+
+    document.getElementById("joinBtn").addEventListener("click", () => setRoom(roomInput.value));
+    nameInput.addEventListener("change", () => {
+      myName = nameInput.value.trim();
+      localStorage.setItem("darts_name", myName);
+      render();
+    });
+
+    document.getElementById("shareBtn").addEventListener("click", async () => {
+      const url = roomUrl();
+      try { await navigator.clipboard.writeText(url); } catch {}
+      alert("Link kopiert:\n" + url);
+    });
+
+    setInterval(loadRoom, 5000);
+    loadRoom();
+  </script>
+</body>
+</html>
+
