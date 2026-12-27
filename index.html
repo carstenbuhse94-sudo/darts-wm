@@ -73,7 +73,8 @@ let room = clean(new URLSearchParams(location.search).get("room") || load("darts
 let myName = load("darts_wm_name");
 let myColor = load("darts_wm_color") || COLORS[0];
 let tab = "spiele";
-let data = {matches:{}, votes:{}};
+let data = {matches:{...SEED}, votes:{}};
+const valid = o => Object.fromEntries(Object.entries(o || {}).filter(([,m]) => m?.p1 && m?.p2));
 
 async function db(path, method="GET", body) {
   const url = `${DB_URL}/rooms/${room}${path.split("/").map(encodeURIComponent).join("/")}.json`;
@@ -87,13 +88,12 @@ async function sync() {
   const r = room;
   try {
     let d = await db("");
-    if (!d?.matches && !d?.seeded) {
-      await db("/matches","PUT",SEED);
-      await db("/seeded","PUT",true);
+    if (!Object.keys(valid(d?.matches)).length) {
+      await db("/matches","PATCH",SEED);
       d = await db("");
     }
     if (r !== room) return;
-    data = {matches: d?.matches || {}, votes: d?.votes || {}};
+    data = {matches: valid(d?.matches), votes: d?.votes || {}};
     $("status").textContent = "🟢 Live synchronisiert";
     render();
   } catch (e) {
@@ -198,7 +198,7 @@ $("roomBtn").onclick = () => {
   room = clean(r);
   save("darts_wm_room", room);
   history.replaceState(null, "", "?room=" + room);
-  data = {matches:{}, votes:{}};
+  data = {matches:{...SEED}, votes:{}};
   render();
   sync();
 };
